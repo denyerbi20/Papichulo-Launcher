@@ -1,0 +1,32 @@
+{
+  "latest": {
+    "release": "1.21.4",
+    "snapshot": "25w01a"
+  },
+  "versions": [
+    {
+      "id": "1.21.4",
+      "type": "release",
+      "url": "https://example.invalid/1.21.4.json",
+      "sha1": "9999999999999999999999999999999999999999",
+      "releaseTime": "2024-12-03T10:12:57+00:00",
+      "complianceLevel": 1
+    },
+    {
+      "id": "1.8.9",
+      "type": "release",
+      "url": "https://example.invalid/1.8.9.json",
+      "sha1": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "releaseTime": "2015-12-09T11:32:37+00:00",
+      "complianceLevel": 0
+    },
+    {
+      "id": "25w01a",
+      "type": "snapshot",
+      "url": "https://example.invalid/25w01a.json",
+      "sha1": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "releaseTime": "2025-01-01T10:00:00+00:00",
+      "complianceLevel": 1
+    }
+  ]
+}

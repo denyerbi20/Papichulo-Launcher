@@ -1,0 +1,472 @@
+/* ============================================================
+   Chulo - Faithful theme to screen.jpg (reference)
+   Content: brick red   #b62d2e
+   Side panel: maroon   #8f0000
+   Tab strip: dark red  #8a0103 / #7a0000
+   Buttons: red gradient with white bold text
+   Fields: dark #282828 with light text
+   ============================================================ */
+
+/* ---- Root / typography ---- */
+.root {
+    -fx-font-family: "DejaVu Sans", "Noto Sans", "Cantarell", "Segoe UI", sans-serif;
+    -fx-font-size: 12px;
+    -fx-text-fill: #ffffff;
+    -fx-accent: #b62d2e;
+    -fx-focus-color: #ffd0d0;
+    -fx-faint-focus-color: #ffd0d033;
+}
+
+/* ---- Labels ---- */
+.label {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 12px;
+}
+.label-title {
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+}
+.label-section {
+    -fx-text-fill: #ffe3e3;
+    -fx-font-size: 11px;
+}
+.label-section-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+}
+.label-hint {
+    -fx-text-fill: #c9c9c9;
+    -fx-font-size: 11px;
+}
+.label-version {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.label-status {
+    -fx-text-fill: #ffffff;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.label-welcome {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #ffffff;
+}
+
+/* ============================================================
+   TabPane: dark-red header, selected tab joins the red content
+   ============================================================ */
+.tab-pane {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-tab-max-height: 34px;
+}
+.tab-pane > .tab-header-area {
+    -fx-padding: 8 0 0 0;
+}
+.tab-pane > .tab-header-area > .tab-header-background {
+    -fx-background-color: #870103;
+    -fx-border-color: #560000;
+    -fx-border-width: 0 0 1 0;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab {
+    -fx-background-color: #a82a2a;
+    -fx-background-insets: 0;
+    -fx-border-color: #c3413d;
+    -fx-border-width: 1 1 0 1;
+    -fx-background-radius: 3 3 0 0;
+    -fx-border-radius: 3 3 0 0;
+    -fx-padding: 3 4;
+    -fx-focus-color: transparent;
+    -fx-faint-focus-color: transparent;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:selected {
+    -fx-background-color: #b62d2e;
+    -fx-border-color: #c3413d;
+}
+.tab-pane > .tab-header-area > .headers-region > .tab:hover {
+    -fx-background-color: #b62d2e;
+}
+.tab-pane .tab .tab-label {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: normal;
+    -fx-font-size: 10.5px;
+}
+.tab-pane .tab:selected .tab-label {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: normal;
+}
+.tab-pane > .tab-content-area {
+    -fx-background-color: #b62d2e;
+}
+/* Overflow arrows (control buttons) */
+.tab-pane > .tab-header-area > .control-buttons-tab {
+    -fx-background-color: #7a0000;
+    -fx-border-color: #560000;
+    -fx-border-width: 0 0 0 1;
+}
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button {
+    -fx-background-color: #7a0000;
+    -fx-padding: 6;
+}
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button:hover {
+    -fx-background-color: #980405;
+}
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button > .arrow {
+    -fx-background-color: #f2c9c9;
+}
+
+/* ============================================================
+   Buttons: red gradient, white bold text (as in reference)
+   ============================================================ */
+.button {
+    -fx-background-color: linear-gradient(to bottom, #c73335, #ac2a30);
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #7e0000;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 4 12;
+    -fx-min-height: 26px;
+    -fx-font-weight: bold;
+    -fx-cursor: hand;
+}
+.button:hover {
+    -fx-background-color: linear-gradient(to bottom, #d34042, #b83238);
+}
+.button:pressed, .button:armed {
+    -fx-background-color: linear-gradient(to bottom, #9c2429, #8f2026);
+}
+.button:default {
+    -fx-border-color: #ffffff;
+}
+.button:disabled {
+    -fx-opacity: 0.55;
+    -fx-cursor: default;
+}
+/* Destructive action (Launcher Reset) */
+.button-danger {
+    -fx-background-color: linear-gradient(to bottom, #8f0000, #6d0000);
+    -fx-border-color: #3f0000;
+    -fx-text-fill: #ffdede;
+}
+
+/* Folder glyph used by the Java location picker button */
+.folder-icon {
+    -fx-fill: #ffffff;
+}
+
+/* ============================================================
+   Text fields / password fields
+   Side panel: dark, rounded. Dialog fields: also dark on red.
+   ============================================================ */
+.text-field, .password-field {
+    -fx-background-color: #282828;
+    -fx-text-fill: #f0f0f0;
+    -fx-prompt-text-fill: #9a9a9a;
+    -fx-border-color: #4b0d08;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 4 6;
+    -fx-min-height: 24px;
+}
+.text-field:focused, .password-field:focused {
+    -fx-border-color: #ffffff;
+}
+.text-field:disabled, .password-field:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* ============================================================
+   ComboBox: white in dialogs, red gradient inside the side panel
+   ============================================================ */
+.combo-box {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #9a9a9a;
+    -fx-border-width: 1;
+    -fx-border-radius: 2;
+    -fx-background-radius: 2;
+    -fx-min-height: 24px;
+}
+.combo-box > .list-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #222222;
+    -fx-padding: 3 6;
+}
+.combo-box .arrow-button {
+    -fx-background-color: linear-gradient(to bottom, #f0f0f0, #dcdcdc);
+    -fx-border-color: #9a9a9a;
+    -fx-border-width: 0 0 0 1;
+    -fx-background-radius: 0 2 2 0;
+}
+.combo-box .arrow-button .arrow {
+    -fx-background-color: #444444;
+}
+.combo-box-popup > .list-view {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #9a9a9a;
+    -fx-border-width: 1;
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell {
+    -fx-background-color: #ffffff;
+    -fx-text-fill: #222222;
+    -fx-padding: 3 8;
+}
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:hover,
+.combo-box-popup > .list-view > .virtual-flow > .clipped-container > .sheet > .list-cell:filled:selected {
+    -fx-background-color: #b62d2e;
+    -fx-text-fill: #ffffff;
+}
+
+/* Side panel combo (Perfil / NoPremium): red gradient box */
+.side-panel .combo-box {
+    -fx-background-color: linear-gradient(to bottom, #c63333, #8f0000);
+    -fx-border-color: #d16a6a;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+.side-panel .combo-box > .list-cell {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-padding: 3 8;
+}
+.side-panel .combo-box .arrow-button {
+    -fx-background-color: transparent;
+    -fx-border-color: #a33a3a;
+    -fx-border-width: 0 0 0 1;
+}
+.side-panel .combo-box .arrow-button .arrow {
+    -fx-background-color: #ffe6e6;
+}
+
+/* Side panel text fields keep the dark style already defined */
+.side-panel .text-field, .side-panel .password-field {
+    -fx-background-color: #282828;
+    -fx-text-fill: #f0f0f0;
+}
+
+/* ============================================================
+   CheckBox
+   ============================================================ */
+.check-box {
+    -fx-text-fill: #ffffff;
+}
+.check-box > .box {
+    -fx-background-color: #1d2a2c;
+    -fx-border-color: #7fb7b9;
+    -fx-border-width: 1;
+    -fx-border-radius: 2;
+    -fx-background-radius: 2;
+    -fx-padding: 2;
+}
+.check-box:selected > .box {
+    -fx-background-color: #2b7f83;
+    -fx-border-color: #9fe0e2;
+}
+.check-box > .box > .mark {
+    -fx-background-color: transparent;
+    -fx-shape: "M1,4 L3,6 L7,1";
+    -fx-padding: 3;
+}
+.check-box:selected > .box > .mark {
+    -fx-background-color: #ffffff;
+}
+.check-box:disabled {
+    -fx-opacity: 0.6;
+}
+
+/* ============================================================
+   TableView (light, readable over the red content)
+   ============================================================ */
+.table-view {
+    -fx-background-color: #f4f4f4;
+    -fx-border-color: #7e0000;
+    -fx-border-width: 1;
+    -fx-table-cell-border-color: #d8d8d8;
+    -fx-padding: 0;
+}
+.table-view .column-header-background {
+    -fx-background-color: linear-gradient(to bottom, #ededed, #d8d8d8);
+    -fx-border-color: #9a9a9a;
+    -fx-border-width: 0 0 1 0;
+}
+.table-view .column-header {
+    -fx-background-color: transparent;
+    -fx-border-color: #b5b5b5;
+    -fx-border-width: 0 1 0 0;
+    -fx-padding: 5 8;
+}
+.table-view .column-header .label {
+    -fx-text-fill: #222222;
+    -fx-font-weight: bold;
+    -fx-alignment: CENTER_LEFT;
+}
+.table-view .filler {
+    -fx-background-color: #d8d8d8;
+}
+.table-view .table-row-cell {
+    -fx-background-color: #f7f7f7;
+    -fx-cell-size: 24px;
+    -fx-border-color: transparent;
+}
+.table-view .table-row-cell:odd {
+    -fx-background-color: #efefef;
+}
+.table-view .table-row-cell:selected {
+    -fx-background-color: #b62d2e;
+}
+.table-view .table-cell {
+    -fx-text-fill: #222222;
+    -fx-alignment: CENTER_LEFT;
+    -fx-padding: 2 8;
+}
+.table-view .table-row-cell:selected .table-cell {
+    -fx-text-fill: #ffffff;
+}
+.table-view .placeholder .label {
+    -fx-text-fill: #666666;
+}
+
+/* ============================================================
+   TextArea (console): dark terminal
+   ============================================================ */
+.text-area {
+    -fx-background-color: #1e1e1e;
+    -fx-border-color: #7a0000;
+    -fx-border-width: 1;
+    -fx-text-fill: #d0d0d0;
+    -fx-font-family: "DejaVu Sans Mono", "Consolas", "Monospace", monospace;
+    -fx-font-size: 11px;
+}
+.text-area .content {
+    -fx-background-color: #1e1e1e;
+}
+.text-area .text {
+    -fx-fill: #d0d0d0;
+}
+
+/* ============================================================
+   Side panel: maroon, flush with content (no light divider)
+   ============================================================ */
+.side-panel {
+    -fx-background-color: linear-gradient(to bottom, #7c0700, #8f0000);
+    -fx-border-width: 0;
+    -fx-pref-width: 260px;
+    -fx-min-width: 260px;
+    -fx-max-width: 260px;
+    -fx-padding: 6 8 8 8;
+}
+
+/* ============================================================
+   TitledPane: no frame, white bold title only
+   ============================================================ */
+.titled-pane {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+}
+.titled-pane > .title {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2 0 4 0;
+}
+.titled-pane > .title > .text {
+    -fx-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-font-size: 12px;
+}
+.titled-pane > .title > .arrow-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-pref-width: 0;
+    -fx-max-width: 0;
+}
+.titled-pane > .title > .arrow-button .arrow {
+    -fx-background-color: transparent;
+    -fx-shape: null;
+    -fx-padding: 0;
+}
+.titled-pane > .content {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 0;
+}
+
+/* ============================================================
+   Scrollbars
+   ============================================================ */
+.scroll-bar:vertical, .scroll-bar:horizontal {
+    -fx-background-color: transparent;
+    -fx-pref-width: 12px;
+    -fx-pref-height: 12px;
+}
+.scroll-bar .thumb {
+    -fx-background-color: #9a9a9a;
+    -fx-background-radius: 2;
+    -fx-background-insets: 2;
+}
+.scroll-bar .thumb:hover {
+    -fx-background-color: #7a7a7a;
+}
+.scroll-bar .track {
+    -fx-background-color: transparent;
+}
+.scroll-bar .increment-button, .scroll-bar .decrement-button {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+.scroll-bar .increment-arrow, .scroll-bar .decrement-arrow {
+    -fx-background-color: transparent;
+    -fx-shape: null;
+    -fx-padding: 0;
+}
+
+/* Separator */
+.separator .line {
+    -fx-border-color: #ffffff44;
+    -fx-border-width: 1 0 0 0;
+}
+
+/* ---- Dialogs: red background, white text, red buttons ---- */
+.dialog-pane {
+    -fx-background-color: linear-gradient(to bottom, #a82424, #b83232);
+}
+/* The default alert header is white and hosts a huge icon; keep it on-theme
+   and let the header text blend with the red background. */
+.dialog-pane > .header-panel {
+    -fx-background-color: #8f0000;
+}
+.dialog-pane > .header-panel .label {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+}
+.dialog-pane > .header-panel > .graphic-container {
+    -fx-padding: 0;
+}
+.dialog-pane > .header-panel > .graphic-container > .image-view {
+    -fx-opacity: 0;
+    -fx-max-width: 0;
+    -fx-max-height: 0;
+}
+.dialog-pane > .content {
+    -fx-text-fill: #ffffff;
+}
+.dialog-pane .label {
+    -fx-text-fill: #ffffff;
+}
+.dialog-pane .combo-box {
+    -fx-background-color: #ffffff;
+}
+
+/* Tooltip */
+.tooltip {
+    -fx-background-color: #2b2b2b;
+    -fx-text-fill: #f0f0f0;
+    -fx-border-color: #7a7a7a;
+    -fx-border-width: 1;
+    -fx-font-size: 11px;
+}

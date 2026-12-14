@@ -1,0 +1,41 @@
+# Normalize line endings on commit and check out with the platform defaults.
+* text=auto
+
+# Source, build scripts and documentation: always LF, so the build is reproducible
+# and diffs stay clean regardless of the contributor's operating system.
+*.java      text eol=lf
+*.kts       text eol=lf
+*.gradle    text eol=lf
+*.properties text eol=lf
+*.toml      text eol=lf
+*.xml       text eol=lf
+*.fxml      text eol=lf
+*.css       text eol=lf
+*.json      text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf
+*.md        text eol=lf
+*.sh        text eol=lf
+*.txt       text eol=lf
+
+# The Gradle wrapper scripts must keep the line ending their target OS expects.
+# A CRLF gradlew makes the CI fail with "/bin/sh^M: bad interpreter".
+gradlew     text eol=lf
+gradlew.bat text eol=crlf
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+
+# Binaries: never normalize, never diff, never merge.
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.ico       binary
+*.jar       binary
+*.zip       binary
+*.gz        binary
+*.pdf       binary
+*.class     binary
+
+# Generated artifacts that must never be diffed or merged textually.
+gradle/wrapper/gradle-wrapper.jar binary

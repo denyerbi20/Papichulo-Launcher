@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.geometry.Insets?>
+
+<HBox fx:id="mainLayout" xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1" fx:controller="dev.chulo.ui.LauncherController">
+    <padding><Insets top="0" right="0" bottom="0" left="0"/></padding>
+    <spacing>0</spacing>
+
+    <!-- ============================================================
+         COLUMNA IZQUIERDA: TabPane (Info, Consola, Perfiles, Versiones, Mods, Personaje)
+         ============================================================ -->
+    <TabPane fx:id="tabWidget" tabClosingPolicy="UNAVAILABLE" HBox.hgrow="ALWAYS">
+        <tabs>
+            <!-- Tab 1: Info Actualización -->
+            <Tab text="Info Actualización">
+                <content>
+                    <VBox fx:id="tabInfo" alignment="CENTER" spacing="16">
+                        <padding><Insets top="20"/></padding>
+                        <Label fx:id="welcomeTitle" text="¡Bienvenido al Launcher!" styleClass="label-title"/>
+                        <Region VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <!-- Tab 2: Consola de Desarrollo -->
+            <Tab text="Consola de Desarrollo">
+                <content>
+                    <VBox fx:id="tabConsole">
+                        <TextArea fx:id="consoleText" editable="false" wrapText="true" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <!-- Tab 3: Editor de Perfiles -->
+            <Tab text="Editor de Perfiles">
+                <content>
+                    <VBox fx:id="tabProfiles">
+                        <TableView fx:id="tableProfiles" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colProfileName" text="Nombre Perfil" prefWidth="150"/>
+                                <TableColumn fx:id="colUser" text="Usuario" prefWidth="120"/>
+                                <TableColumn fx:id="colVersion" text="Versión" prefWidth="120"/>
+                                <TableColumn fx:id="colModLoader" text="Cargador de Mod" prefWidth="120"/>
+                                <TableColumn fx:id="colAccountType" text="Tipo Cuenta" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <!-- Tab 4: Versiones Instaladas -->
+            <Tab text="Versiones Instaladas">
+                <content>
+                    <VBox fx:id="tabVersions" spacing="6">
+                        <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
+
+                        <!-- Barra de herramientas / filtros -->
+                        <HBox fx:id="versionsToolbar" spacing="8" alignment="CENTER_LEFT">
+                            <CheckBox fx:id="chkShowSnapshots" text="Snapshots"/>
+                            <CheckBox fx:id="chkShowOld" text="Alpha/Beta"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="btnRefreshVersions" text="Actualizar lista"/>
+                            <Button fx:id="btnInstallVersion" text="Instalar seleccionada" style="-fx-font-weight: bold;"/>
+                        </HBox>
+
+                        <!-- Tabla de versiones -->
+                        <TableView fx:id="tableVersions" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colVerId" text="Versión" prefWidth="140"/>
+                                <TableColumn fx:id="colVerType" text="Tipo" prefWidth="90"/>
+                                <TableColumn fx:id="colVerDate" text="Fecha" prefWidth="170"/>
+                                <TableColumn fx:id="colVerStatus" text="Estado" prefWidth="100"/>
+                            </columns>
+                        </TableView>
+
+                        <Label fx:id="lblVersionsStatus" text="Cargando versiones..." styleClass="label-section"/>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <!-- Tab 5: Mods Instalados -->
+            <Tab text="Mods Instalados">
+                <content>
+                    <VBox fx:id="tabMods" spacing="6">
+                        <padding><Insets top="6" right="6" bottom="6" left="6"/></padding>
+
+                        <HBox fx:id="modsToolbar" spacing="8" alignment="CENTER_LEFT">
+                            <Button fx:id="btnAddMod" text="Añadir mod..."/>
+                            <Button fx:id="btnToggleMod" text="Activar/Desactivar"/>
+                            <Button fx:id="btnDeleteMod" text="Eliminar"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="btnRefreshMods" text="Actualizar"/>
+                        </HBox>
+
+                        <TableView fx:id="tableMods" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colModName" text="Archivo" prefWidth="280"/>
+                                <TableColumn fx:id="colModState" text="Estado" prefWidth="120"/>
+                                <TableColumn fx:id="colModSize" text="Tamaño" prefWidth="120"/>
+                            </columns>
+                        </TableView>
+
+                        <Label fx:id="lblModsStatus" text="Selecciona un perfil para ver sus mods." styleClass="label-section"/>
+                    </VBox>
+                </content>
+            </Tab>
+
+            <!-- Tab 6: Mi Personaje (placeholder) -->
+            <Tab text="Mi Personaje">
+                <content>
+                    <VBox fx:id="tabCharacter" alignment="CENTER">
+                        <Label text="Personaje / Skins (próximamente)" styleClass="label-section"/>
+                    </VBox>
+                </content>
+            </Tab>
+        </tabs>
+    </TabPane>
+
+    <!-- ============================================================
+         COLUMNA DERECHA: Panel lateral fijo (260px)
+         ============================================================ -->
+    <VBox fx:id="rightPanel" styleClass="side-panel" spacing="10">
+        <padding><Insets top="0" right="0" bottom="0" left="0"/></padding>
+
+        <!-- Grupo: Información de Perfil -->
+        <TitledPane fx:id="groupProfile" text="Información de Perfil" animated="false" collapsible="false">
+            <VBox fx:id="profileLayout" spacing="8">
+                <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+
+                <!-- Selector de perfil -->
+                <HBox fx:id="comboLayout" spacing="8" alignment="CENTER_LEFT">
+                    <Label fx:id="lblPerfil" text="Perfil:"/>
+                    <ComboBox fx:id="comboPerfiles" HBox.hgrow="ALWAYS"/>
+                </HBox>
+
+                <!-- Info estática versión/estado -->
+                <Label fx:id="lblVersionStatic" text="Versión: -" styleClass="label-version"/>
+                <Label fx:id="lblEstadoStatic" text="Estado: -" styleClass="label-status"/>
+
+                <!-- Botones perfil -->
+                <HBox fx:id="profileButtonsLayout" spacing="8">
+                    <Button fx:id="btnNuevoPerfil" text="Nuevo Perfil" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                    <Button fx:id="btnEditarPerfil" text="Editar P..." maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                </HBox>
+            </VBox>
+        </TitledPane>
+
+        <!-- Stretch para empujar el grupo Play abajo -->
+        <Region VBox.vgrow="ALWAYS"/>
+
+        <!-- Grupo: Sesión de Juego -->
+        <TitledPane fx:id="groupPlay" text="Disfruta del juego ~ Launcher..." animated="false" collapsible="false" maxHeight="1.7976931348623157E308">
+            <VBox fx:id="playLayout" spacing="0">
+                <padding><Insets top="8" right="8" bottom="8" left="8"/></padding>
+
+                <!-- addStretch(): empuja el stacked widget al fondo del grupo -->
+                <Region VBox.vgrow="ALWAYS"/>
+
+                <StackPane fx:id="stackedPlayWidget">
+
+                    <!-- PÁGINA 0: Formulario de Login -->
+                    <VBox fx:id="pageLogin" spacing="6" alignment="TOP_LEFT" StackPane.alignment="TOP_LEFT">
+                        <padding><Insets top="0" right="0" bottom="0" left="0"/></padding>
+
+                        <ComboBox fx:id="comboAccountType" maxWidth="Infinity"/>
+
+                        <GridPane fx:id="formLayout" hgap="8" vgap="6" maxWidth="Infinity">
+                            <columnConstraints>
+                                <ColumnConstraints halignment="LEFT" minWidth="80" prefWidth="95"/>
+                                <ColumnConstraints hgrow="ALWAYS" minWidth="100"/>
+                            </columnConstraints>
+                            <Label text="Usuario:" GridPane.columnIndex="0" GridPane.rowIndex="0"/>
+                            <TextField fx:id="txtUser" GridPane.columnIndex="1" GridPane.rowIndex="0" maxWidth="Infinity"/>
+                            <Label text="Contraseña:" GridPane.columnIndex="0" GridPane.rowIndex="1"/>
+                            <PasswordField fx:id="txtPass" GridPane.columnIndex="1" GridPane.rowIndex="1" maxWidth="Infinity" disable="true"/>
+                        </GridPane>
+
+                        <Region VBox.vgrow="ALWAYS"/>
+
+                        <CheckBox fx:id="chkAutoLogin" text="Iniciar Sesión Automática..." selected="false"/>
+
+                        <HBox fx:id="sessionButtonsLayout" spacing="8" alignment="CENTER">
+                            <Button fx:id="btnRegister" text="Registrarse" maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="btnConnect" text="Conectarse" maxWidth="Infinity" HBox.hgrow="ALWAYS" defaultButton="true"/>
+                        </HBox>
+                    </VBox>
+
+                    <!-- PÁGINA 1: Vista Conectado -->
+                    <VBox fx:id="pageConnected" spacing="16" alignment="CENTER" StackPane.alignment="CENTER">
+                        <padding><Insets top="20" right="0" bottom="20" left="0"/></padding>
+
+                        <Label fx:id="lblWelcomeUser" text="Bienvenido, usuario!" styleClass="label-welcome" wrapText="true" alignment="CENTER"/>
+
+                        <Region VBox.vgrow="ALWAYS"/>
+
+                        <HBox fx:id="connectedButtonsLayout" spacing="8" alignment="CENTER">
+                            <Button fx:id="btnDisconnect" text="Desconec..." maxWidth="Infinity" HBox.hgrow="ALWAYS"/>
+                            <Button fx:id="btnPlayGame" text="Iniciar Juego" maxWidth="Infinity" HBox.hgrow="ALWAYS" defaultButton="true" style="-fx-font-weight: bold;"/>
+                        </HBox>
+                    </VBox>
+                </StackPane>
+            </VBox>
+        </TitledPane>
+    </VBox>
+</HBox>

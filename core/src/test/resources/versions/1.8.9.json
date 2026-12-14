@@ -1,0 +1,33 @@
+{
+  "id": "1.8.9",
+  "type": "release",
+  "mainClass": "net.minecraft.client.main.Main",
+  "minecraftArguments": "--username ${auth_player_name} --version ${version_name} --gameDir ${game_directory} --assetsDir ${assets_root} --assetIndex ${assets_index_name} --uuid ${auth_uuid} --accessToken ${auth_access_token} --userType ${user_type} --versionType ${version_type}",
+  "assetIndex": {
+    "id": "1.8",
+    "sha1": "1111111111111111111111111111111111111111",
+    "size": 100,
+    "totalSize": 1000,
+    "url": "https://example.invalid/1.8.json"
+  },
+  "downloads": {
+    "client": {
+      "sha1": "2222222222222222222222222222222222222222",
+      "size": 1000,
+      "url": "https://example.invalid/client.jar"
+    }
+  },
+  "libraries": [
+    {
+      "name": "org.example:lib:1.0",
+      "downloads": {
+        "artifact": {
+          "path": "org/example/lib/1.0/lib-1.0.jar",
+          "sha1": "3333333333333333333333333333333333333333",
+          "size": 10,
+          "url": "https://example.invalid/lib.jar"
+        }
+      }
+    }
+  ]
+}

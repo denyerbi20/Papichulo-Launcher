@@ -1,0 +1,44 @@
+# Gradle
+.gradle/
+build/
+
+# Java / artefactos JVM
+# La negación del wrapper debe ir DESPUÉS de *.jar: gana el último patrón que coincide.
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
+hs_err_pid*
+replay_pid*
+*.hprof
+*.jfr
+
+# IDEs
+.idea/
+*.iml
+out/
+.vscode/
+*.code-workspace
+.settings/
+.classpath
+.project
+bin/
+
+# Logs y temporales
+*.log
+*.tmp
+*.part
+
+# Restos de merge y editores
+*.orig
+*.rej
+*.bak
+*.swp
+*~
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Entornos locales
+.env
+local.properties
