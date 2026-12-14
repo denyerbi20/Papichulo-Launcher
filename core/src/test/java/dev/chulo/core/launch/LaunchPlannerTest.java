@@ -29,6 +29,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LaunchPlannerTest {
+    /** Platform-independent Java executable used as input for the launch plan. */
+    private static final Path JAVA_EXE = Path.of("/usr", "bin", "java");
+
     @TempDir
     Path temp;
 
@@ -49,10 +52,10 @@ class LaunchPlannerTest {
         Path nativesDir = temp.resolve("natives");
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance, session,
-                new JavaRuntime(Path.of("/usr/bin/java"), 8, "1.8.0_402", "OpenJDK", false),
+                new JavaRuntime(JAVA_EXE, 8, "1.8.0_402", "OpenJDK", false),
                 gameDir, assetsDir, nativesDir, "test");
 
-        assertEquals("/usr/bin/java", plan.command().get(0));
+        assertEquals(JAVA_EXE.toString(), plan.command().get(0));
         assertTrue(plan.command().contains("-Xmx2048M"));
         assertTrue(plan.command().contains("-Xms1024M"));
         assertTrue(plan.command().contains("-XX:+UseG1GC"));
@@ -82,7 +85,7 @@ class LaunchPlannerTest {
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
-                new JavaRuntime(Path.of("/usr/bin/java"), 21, "21.0.5", "Temurin", false),
+                new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test");
 
         assertTrue(plan.command().containsAll(Instance.DEFAULT_JVM_ARGS));
@@ -103,7 +106,7 @@ class LaunchPlannerTest {
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
-                new JavaRuntime(Path.of("/usr/bin/java"), 21, "21.0.5", "Temurin", false),
+                new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test");
 
         assertTrue(plan.command().contains("-Dlog4j.configurationFile=" + logging.toAbsolutePath()));
@@ -129,7 +132,7 @@ class LaunchPlannerTest {
         Instance instance = instance("1.21.4", 512, 2048, null);
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
-                new JavaRuntime(Path.of("/usr/bin/java"), 21, "21.0.5", "Temurin", false),
+                new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test");
 
         assertFalse(plan.command().contains("--width"));
@@ -145,7 +148,7 @@ class LaunchPlannerTest {
         Session ely = new Session("Steve", "uuid-1", "access-1", "elyby", "mojang", "123456789");
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance, ely,
-                new JavaRuntime(Path.of("/usr/bin/java"), 21, "21.0.5", "Temurin", false),
+                new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test");
 
         int userType = plan.command().indexOf("--userType");
@@ -164,7 +167,7 @@ class LaunchPlannerTest {
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
-                new JavaRuntime(Path.of("/usr/bin/java"), 21, "21.0.5", "Temurin", false),
+                new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test",
                 List.of("-javaagent:/tmp/authlib-injector.jar=https://example.invalid"));
 

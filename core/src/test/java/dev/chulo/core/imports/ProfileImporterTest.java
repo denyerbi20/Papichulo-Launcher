@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -125,8 +126,18 @@ class ProfileImporterTest {
         Files.writeString(work.resolve("launcher_profiles.json"), json, StandardCharsets.UTF_8);
     }
 
+    /**
+     * Path of the Java executable that runs the tests. On Windows the launcher file is
+     * {@code java.exe}, not {@code java}, so the name has to be resolved per platform.
+     */
+    private static String javaExecutable() {
+        String executable = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")
+                ? "java.exe" : "java";
+        return Path.of(System.getProperty("java.home"), "bin", executable).toString();
+    }
+
     private static String profilesJson(Path work) {
-        String java = System.getProperty("java.home") + "/bin/java";
+        String java = javaExecutable();
         return """
                 {
                   "profiles": {
