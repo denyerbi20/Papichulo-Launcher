@@ -60,7 +60,7 @@ class SettingsStoreTest {
         SettingsStore store = new SettingsStore(paths);
         Settings settings = store.load();
         assertEquals(2048, settings.defaultMaxMemoryMiB);
-        try (var stream = Files.list(paths.home())) {
+        try (var stream = Files.list(paths.root())) {
             assertTrue(stream.anyMatch(path -> path.getFileName().toString().startsWith("settings.json.corrupt-")));
         }
     }

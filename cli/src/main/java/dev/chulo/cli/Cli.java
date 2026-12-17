@@ -9,8 +9,8 @@ import dev.chulo.core.config.ChuloPaths;
 import dev.chulo.core.imports.ImportReport;
 import dev.chulo.core.imports.ImportResult;
 import dev.chulo.core.imports.ImportedProfile;
-import dev.chulo.core.instance.CreateRequest;
-import dev.chulo.core.instance.Instance;
+import dev.chulo.core.profile.ProfileRequest;
+import dev.chulo.core.profile.Profile;
 import dev.chulo.core.java.JavaRuntime;
 import dev.chulo.core.launch.LaunchPlan;
 import dev.chulo.core.version.Environment;
@@ -121,21 +121,21 @@ final class Cli {
 
     private void list(Chulo chulo, Args args) {
         args.validate(Set.of(), COMMON_FLAGS);
-        List<Instance> instances = chulo.instances().list();
-        if (instances.isEmpty()) {
-            System.out.println("No hay instancias. Crea una con: chulo create MiMundo --mc 1.21.4");
+        List<Profile> profiles = chulo.profiles().list();
+        if (profiles.isEmpty()) {
+            System.out.println("No hay perfiles. Crea uno con: chulo create MiMundo --mc 1.21.4");
             return;
         }
         System.out.printf("%-28s %-24s %-12s %-14s %-10s %s%n",
                 "ID", "NOMBRE", "VERSIÓN", "CARGADOR", "RAM", "CUENTA");
-        for (Instance instance : instances) {
+        for (Profile profile : profiles) {
             System.out.printf("%-28s %-24s %-12s %-14s %-10s %s%n",
-                    instance.id,
-                    truncate(instance.name, 24),
-                    instance.mcVersion,
-                    truncate(instance.loaderDisplay(), 14),
-                    instance.memory.maxMiB + "M",
-                    instance.account == null ? "-" : instance.account);
+                    profile.id,
+                    truncate(profile.name, 24),
+                    profile.versionId,
+                    truncate(profile.loaderDisplay(), 14),
+                    profile.memory.maxMiB + "M",
+                    profile.account == null ? "-" : profile.account);
         }
     }
 
@@ -167,12 +167,12 @@ final class Cli {
         }
         int ram = intOption(args, "ram", chulo.settings().defaultMaxMemoryMiB);
         int minRam = intOption(args, "min-ram", 512);
-        Instance.Resolution resolution = resolution(args.option("resolution"));
-        CreateRequest request = new CreateRequest(name, mc, minRam, ram, args.option("java"),
+        Profile.Resolution resolution = resolution(args.option("resolution"));
+        ProfileRequest request = new ProfileRequest(name, mc, minRam, ram, args.option("java"),
                 resolution, args.option("account", "Jugador"), args.option("loader", "vanilla"));
-        Instance instance = chulo.instances().create(request);
-        System.out.println("Instancia creada: " + instance.id);
-        System.out.println("  Minecraft " + instance.mcVersion + ", " + instance.memory.maxMiB + " MiB");
+        Profile profile = chulo.profiles().create(request);
+        System.out.println("Perfil creado: " + profile.id);
+        System.out.println("  Minecraft " + profile.versionId + ", " + profile.memory.maxMiB + " MiB");
     }
 
     private void install(Chulo chulo, Args args) {
@@ -208,18 +208,18 @@ final class Cli {
 
     private void plan(Chulo chulo, Args args) throws IOException, InterruptedException {
         args.validate(Set.of("account"), Set.of("offline", "no-java-download", "help", "verbose"));
-        String name = one(args, "Uso: chulo plan <instancia> [--account nombre]");
-        Instance instance = chulo.instances().find(name)
-                .orElseThrow(() -> new CliException("No existe la instancia '" + name + "'"));
+        String name = one(args, "Uso: chulo plan <perfil> [--account nombre]");
+        Profile profile = chulo.profiles().find(name)
+                .orElseThrow(() -> new CliException("No existe el perfil '" + name + "'"));
         boolean downloads = !args.flag("no-java-download");
         boolean previous = chulo.settings().downloadJava;
         chulo.settings().downloadJava = downloads;
         try {
             Session session = args.option("account") == null
-                    ? chulo.instances().sessionFor(instance)
+                    ? chulo.profiles().sessionFor(profile)
                     : new dev.chulo.core.auth.OfflineAuthProvider()
                     .login(new dev.chulo.core.auth.LoginRequest(args.option("account")));
-            LaunchPlan plan = chulo.instances().plan(instance, session, new ConsoleProgress());
+            LaunchPlan plan = chulo.profiles().plan(profile, session, new ConsoleProgress());
             System.out.println("Java:      " + plan.javaExecutable());
             System.out.println("Juego:     " + plan.gameDir());
             System.out.println("Nativos:   " + plan.nativesDir());
@@ -233,17 +233,17 @@ final class Cli {
 
     private int launch(Chulo chulo, Args args) throws IOException, InterruptedException {
         args.validate(Set.of("account"), Set.of("offline", "no-java-download", "help", "verbose"));
-        String name = one(args, "Uso: chulo launch <instancia> [--account nombre]");
-        Instance instance = chulo.instances().find(name)
-                .orElseThrow(() -> new CliException("No existe la instancia '" + name + "'"));
+        String name = one(args, "Uso: chulo launch <perfil> [--account nombre]");
+        Profile profile = chulo.profiles().find(name)
+                .orElseThrow(() -> new CliException("No existe el perfil '" + name + "'"));
         boolean previous = chulo.settings().downloadJava;
         chulo.settings().downloadJava = !args.flag("no-java-download");
         try {
             Session session = args.option("account") == null
-                    ? chulo.instances().sessionFor(instance)
+                    ? chulo.profiles().sessionFor(profile)
                     : new dev.chulo.core.auth.OfflineAuthProvider()
                     .login(new dev.chulo.core.auth.LoginRequest(args.option("account")));
-            int exit = chulo.instances().launch(instance, session, new ConsoleProgress(), System.out::println);
+            int exit = chulo.profiles().launch(profile, session, new ConsoleProgress(), System.out::println);
             System.out.println("El juego terminó con código " + exit);
             return exit;
         } finally {
@@ -259,31 +259,31 @@ final class Cli {
         System.out.println("Directorio: " + report.workDir());
         System.out.println("Perfiles:   " + report.profiles().size()
                 + " | mods detectados: " + report.modCount());
-        for (ImportedProfile profile : report.profiles()) {
-            Instance instance = profile.instance();
-            System.out.printf("- %s [%s]%s%n", instance.name, instance.id,
-                    profile.alreadyExists() ? " (ya existe)" : "");
-            System.out.println("  Minecraft " + instance.mcVersion + ", " + instance.loaderDisplay()
-                    + ", " + instance.memory.maxMiB + " MiB, cuenta " + instance.account);
-            if (instance.resolution != null) {
-                System.out.println("  Resolución " + instance.resolution.width + "x" + instance.resolution.height);
+        for (ImportedProfile imported : report.profiles()) {
+            Profile profile = imported.profile();
+            System.out.printf("- %s [%s]%s%n", profile.name, profile.id,
+                    imported.alreadyExists() ? " (ya existe)" : "");
+            System.out.println("  Minecraft " + profile.versionId + ", " + profile.loaderDisplay()
+                    + ", " + profile.memory.maxMiB + " MiB, cuenta " + profile.account);
+            if (profile.resolution != null) {
+                System.out.println("  Resolución " + profile.resolution.width + "x" + profile.resolution.height);
             }
-            if (instance.java.path != null) {
-                System.out.println("  Java " + instance.java.path);
+            if (profile.java.path != null) {
+                System.out.println("  Java " + profile.java.path);
             }
-            if (profile.externalGameDir()) {
-                System.out.println("  AVISO: gameDir externo no se copia: " + profile.sourceGameDir());
+            if (imported.externalGameDir()) {
+                System.out.println("  AVISO: gameDir externo no se copia: " + imported.sourceGameDir());
             }
-            if (!profile.mods().isEmpty()) {
-                long disabled = profile.mods().stream().filter(mod -> !mod.enabled()).count();
-                System.out.println("  Mods: " + profile.mods().size() + " (" + disabled + " desactivados)");
+            if (!imported.mods().isEmpty()) {
+                long disabled = imported.mods().stream().filter(mod -> !mod.enabled()).count();
+                System.out.println("  Mods: " + imported.mods().size() + " (" + disabled + " desactivados)");
             }
         }
         for (String warning : report.warnings()) {
             System.out.println("AVISO: " + warning);
         }
         if (!args.flag("apply")) {
-            System.out.println("Simulación: no se ha escrito nada. Usa --apply para crear las instancias.");
+            System.out.println("Simulación: no se ha escrito nada. Usa --apply para crear los perfiles.");
             return;
         }
         ImportResult result = chulo.importer().apply(report, args.flag("copy-mods"));
@@ -298,10 +298,10 @@ final class Cli {
     private int doctor(Chulo chulo) {
         boolean ok = true;
         System.out.println("Chulo " + Chulo.VERSION + " - diagnóstico");
-        System.out.println("Datos:   " + chulo.paths().home());
+        System.out.println("Datos:   " + chulo.paths().root());
         try {
-            Files.createDirectories(chulo.paths().home());
-            Path probe = Files.createTempFile(chulo.paths().home(), ".doctor", ".tmp");
+            Files.createDirectories(chulo.paths().root());
+            Path probe = Files.createTempFile(chulo.paths().root(), ".doctor", ".tmp");
             Files.deleteIfExists(probe);
             System.out.println("[OK]    directorio de datos escribible");
         } catch (IOException e) {
@@ -328,14 +328,14 @@ final class Cli {
         }
 
         try {
-            long usable = Files.getFileStore(chulo.paths().home()).getUsableSpace();
+            long usable = Files.getFileStore(chulo.paths().root()).getUsableSpace();
             System.out.println("[OK]    espacio libre: " + (usable / (1024 * 1024)) + " MiB");
         } catch (IOException e) {
             System.out.println("[AVISO] no se pudo consultar el espacio libre: " + e.getMessage());
         }
 
-        List<Instance> instances = chulo.instances().list();
-        System.out.println("[OK]    " + instances.size() + " instancias válidas");
+        List<Profile> profiles = chulo.profiles().list();
+        System.out.println("[OK]    " + profiles.size() + " perfiles válidos");
         System.out.println(ok ? "Diagnóstico completado." : "Diagnóstico con fallos.");
         return ok ? 0 : 1;
     }
@@ -363,7 +363,7 @@ final class Cli {
         }
     }
 
-    private static Instance.Resolution resolution(String value) {
+    private static Profile.Resolution resolution(String value) {
         if (value == null) {
             return null;
         }
@@ -377,7 +377,7 @@ final class Cli {
             if (width <= 0 || height <= 0) {
                 throw new CliException("--resolution debe ser positiva");
             }
-            return new Instance.Resolution(width, height);
+            return new Profile.Resolution(width, height);
         } catch (NumberFormatException e) {
             throw new CliException("--resolution no es válida: " + value);
         }
@@ -397,13 +397,13 @@ final class Cli {
                 Uso: chulo [--data-dir RUTA] [--verbose] <comando> [opciones]
 
                 Comandos:
-                  list                          Lista las instancias
+                  list                          Lista los perfiles
                   versions [--type release]     Lista versiones de Minecraft
-                  create <nombre> --mc <ver>    Crea una instancia aislada
+                  create <nombre> --mc <ver>    Crea un perfil
                   install <ver>                 Instala una versión vanilla en la caché
                   resolve <ver>                 Muestra metadatos de una versión sin instalar
-                  plan <instancia>              Instala y muestra la línea de lanzamiento
-                  launch <instancia>            Instala y lanza el juego
+                  plan <perfil>                 Instala y muestra la línea de lanzamiento
+                  launch <perfil>               Instala y lanza el juego
                   import [ruta] [--apply]       Importa perfiles antiguos (simulación por defecto)
                   doctor                        Comprueba Java, rutas, red y datos
 
@@ -415,8 +415,8 @@ final class Cli {
                   --account NOMBRE  --no-java-download
 
                 Opciones de import:
-                  --apply       Escribe las instancias (antes hace copia de seguridad)
-                  --copy-mods   Copia los mods asignados a cada instancia
+                  --apply       Escribe los perfiles (antes hace copia de seguridad)
+                  --copy-mods   Copia los mods asignados a cada perfil
                 """);
     }
 }

@@ -23,28 +23,35 @@ El ejecutable queda en `cli/build/install/chulo/bin/chulo` (Linux/macOS) o
 
 ## Directorio de datos
 
-Por defecto se usa `~/.chulo`. Se puede aislar con la variable de entorno `CHULO_HOME` o con la
-opción global `--data-dir RUTA`:
+Por defecto se usa `~/.minecraft`. Se puede aislar con la variable de entorno `CHULO_MINECRAFT`
+(alias depreciado: `CHULO_HOME`) o con la opción global `--data-dir RUTA`:
 
 ```bash
-CHULO_HOME=/tmp/chulo-datos ./cli/build/install/chulo/bin/chulo doctor
+CHULO_MINECRAFT=/tmp/chulo-datos ./cli/build/install/chulo/bin/chulo doctor
 ./cli/build/install/chulo/bin/chulo --data-dir /tmp/chulo-datos list
 ```
 
 Estructura del directorio de datos:
 
 ```
-settings.json          ajustes (RAM por defecto, descarga de Java, gameDirectory, ...)
+launcher_profiles.json perfiles (formato legacy + bloque chulo)
+settings.json          ajustes (RAM por defecto, descarga de Java, ...)
 accounts.json          cuentas persistentes
-instances/             perfiles (una carpeta por ID con instance.json)
+versions/              versiones instaladas (vanilla y loaders)
+libraries/             librerías de Minecraft y de los loaders
+assets/                índices y objetos por SHA-1
+mods/                  mods globales
+natives/<versión>/     nativos extraídos por versión
 cache/java/            runtimes descargados
 cache/manifests/       manifiesto version_manifest_v2
 backup/                copias previas a operaciones destructivas
 logs/                  registros de lanzamiento
 ```
 
-El juego, las librerías, los assets y los mods viven en el `.minecraft` global configurado en
-`settings.json` (por defecto `~/.minecraft`): `versions/`, `libraries/`, `assets/` y `mods/`.
+Los datos de juego, los mods y los perfiles comparten la misma raíz; los perfiles son solo
+configuraciones de lanzamiento y no tienen carpetas aisladas. Si al arrancar con la ruta por
+defecto existe el antiguo `~/.chulo`, su contenido se copia una vez y la carpeta original se
+conserva intacta como respaldo (`legacy-migration.json` marca la migración como completada).
 
 ## Comandos
 

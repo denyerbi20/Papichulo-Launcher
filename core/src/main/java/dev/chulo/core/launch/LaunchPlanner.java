@@ -6,7 +6,7 @@ import com.google.gson.JsonObject;
 import dev.chulo.core.ChuloException;
 import dev.chulo.core.auth.Session;
 import dev.chulo.core.install.InstalledVersion;
-import dev.chulo.core.instance.Instance;
+import dev.chulo.core.profile.Profile;
 import dev.chulo.core.java.JavaRuntime;
 import dev.chulo.core.version.ArgumentEvaluator;
 import dev.chulo.core.version.Environment;
@@ -24,20 +24,20 @@ public final class LaunchPlanner {
     private LaunchPlanner() {
     }
 
-    public static LaunchPlan plan(InstalledVersion installed, Instance instance, Session session,
+    public static LaunchPlan plan(InstalledVersion installed, Profile profile, Session session,
                                   JavaRuntime java, Path gameDir, Path assetsDir, Path nativesDir,
                                   String launcherVersion) {
-        return plan(installed, instance, session, java, gameDir, assetsDir, nativesDir,
+        return plan(installed, profile, session, java, gameDir, assetsDir, nativesDir,
                 launcherVersion, List.of());
     }
 
-    public static LaunchPlan plan(InstalledVersion installed, Instance instance, Session session,
+    public static LaunchPlan plan(InstalledVersion installed, Profile profile, Session session,
                                   JavaRuntime java, Path gameDir, Path assetsDir, Path nativesDir,
                                   String launcherVersion, List<String> extraJvmArgs) {
         VersionDetails details = installed.details();
         Map<String, Boolean> features = new LinkedHashMap<>();
-        boolean customResolution = instance.resolution != null
-                && instance.resolution.width > 0 && instance.resolution.height > 0;
+        boolean customResolution = profile.resolution != null
+                && profile.resolution.width > 0 && profile.resolution.height > 0;
         features.put("has_custom_resolution", customResolution);
         Environment environment = Environment.current(features);
 
@@ -66,17 +66,17 @@ public final class LaunchPlanner {
         variables.put("classpath", classpath);
         variables.put("library_directory", installed.librariesRoot().toAbsolutePath().toString());
         if (customResolution) {
-            variables.put("resolution_width", Integer.toString(instance.resolution.width));
-            variables.put("resolution_height", Integer.toString(instance.resolution.height));
+            variables.put("resolution_width", Integer.toString(profile.resolution.width));
+            variables.put("resolution_height", Integer.toString(profile.resolution.height));
         }
 
         List<String> command = new ArrayList<>();
         command.add(java.executable().toString());
-        if (instance.memory.minMiB > 0) {
-            command.add("-Xms" + instance.memory.minMiB + "M");
+        if (profile.memory.minMiB > 0) {
+            command.add("-Xms" + profile.memory.minMiB + "M");
         }
-        if (instance.memory.maxMiB > 0) {
-            command.add("-Xmx" + instance.memory.maxMiB + "M");
+        if (profile.memory.maxMiB > 0) {
+            command.add("-Xmx" + profile.memory.maxMiB + "M");
         }
 
         boolean modern = details.arguments() != null;
@@ -95,8 +95,8 @@ public final class LaunchPlanner {
         if (installed.loggingConfig() != null) {
             command.add("-Dlog4j.configurationFile=" + installed.loggingConfig().toAbsolutePath());
         }
-        for (String argument : instance.jvmArgs.isEmpty()
-                ? Instance.DEFAULT_JVM_ARGS : instance.jvmArgs) {
+        for (String argument : profile.jvmArgs.isEmpty()
+                ? Profile.DEFAULT_JVM_ARGS : profile.jvmArgs) {
             command.add(ArgumentEvaluator.substitute(argument, variables));
         }
         if (!hasClasspathArgument(command)) {
@@ -118,17 +118,17 @@ public final class LaunchPlanner {
         if (gameArguments.isEmpty()) {
             throw new ChuloException("La versión " + details.id() + " no tiene argumentos de juego");
         }
-        for (String argument : instance.gameArgs) {
+        for (String argument : profile.gameArgs) {
             gameArguments.add(ArgumentEvaluator.substitute(argument, variables));
         }
         if (customResolution) {
             if (!gameArguments.contains("--width")) {
                 gameArguments.add("--width");
-                gameArguments.add(Integer.toString(instance.resolution.width));
+                gameArguments.add(Integer.toString(profile.resolution.width));
             }
             if (!gameArguments.contains("--height")) {
                 gameArguments.add("--height");
-                gameArguments.add(Integer.toString(instance.resolution.height));
+                gameArguments.add(Integer.toString(profile.resolution.height));
             }
         }
         command.addAll(gameArguments);

@@ -147,7 +147,7 @@ Las restricciones de seguridad son las mismas: cero contraseñas almacenadas.
 
 Procedimiento por loader:
 
-1. Borrar el directorio de juego o usar `CHULO_HOME` y un `gameDirectory` temporal.
+1. Usar una raíz temporal con `CHULO_MINECRAFT=/tmp/chulo-datos` o `--data-dir /tmp/chulo-datos`.
 2. Instalar el loader **manualmente** (el launcher no automatiza instalaciones, solo lanza).
 3. Crear el perfil en la UI apuntando al ID local (p. ej. `1.20.1-forge-47.2.0`).
 4. Lanzar y comprobar que se llega al menú; revisar la pestaña **Consola** y el código de salida.

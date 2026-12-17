@@ -7,75 +7,78 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Rutas de datos del launcher. Se pueden aislar con CHULO_HOME.
+ * Launcher data paths. Everything lives under a single Minecraft directory
+ * (by default {@code ~/.minecraft}): profiles, settings, accounts, caches,
+ * logs, backups and the game files ({@code versions/}, {@code libraries/},
+ * {@code assets/} and {@code mods/}).
  *
- * <p>El launcher usa un único directorio de juego global (por defecto
- * {@code ~/.minecraft}) que contiene {@code versions/}, {@code libraries/},
- * {@code assets/} y {@code mods/}. Así los loaders instalados manualmente
- * (Forge/Fabric/NeoForge/Quilt) encuentran sus librerías en el layout estándar
- * de Minecraft. {@code ~/.chulo} queda para perfiles, ajustes, caché y logs.</p>
+ * <p>The root can be isolated with the {@code CHULO_MINECRAFT} environment
+ * variable. {@code CHULO_HOME} is still accepted as a deprecated alias for
+ * backwards compatibility.</p>
  */
 public final class ChuloPaths {
-    private final Path home;
-    private Path gameDirectory;
+    private final Path root;
+    private final Path legacyHome;
 
-    public ChuloPaths(Path home) {
-        this.home = home.toAbsolutePath().normalize();
-        // Default isolated under the launcher home so unit tests never touch the
-        // real ~/.minecraft. Production overrides this from settings.json.
-        this.gameDirectory = this.home.resolve("minecraft");
+    public ChuloPaths(Path root) {
+        this(root, null);
+    }
+
+    private ChuloPaths(Path root, Path legacyHome) {
+        this.root = root.toAbsolutePath().normalize();
+        this.legacyHome = legacyHome == null ? null : legacyHome.toAbsolutePath().normalize();
     }
 
     public static ChuloPaths defaultPaths() {
-        String override = System.getenv("CHULO_HOME");
+        String override = System.getenv("CHULO_MINECRAFT");
         if (override != null && !override.isBlank()) {
             return new ChuloPaths(Path.of(override));
         }
-        return new ChuloPaths(Path.of(System.getProperty("user.home"), ".chulo"));
+        String legacyOverride = System.getenv("CHULO_HOME");
+        if (legacyOverride != null && !legacyOverride.isBlank()) {
+            return new ChuloPaths(Path.of(legacyOverride));
+        }
+        Path home = Path.of(System.getProperty("user.home"));
+        return new ChuloPaths(home.resolve(".minecraft"), home.resolve(".chulo"));
     }
 
-    public Path home() {
-        return home;
+    /** Root directory that contains all launcher and game data. */
+    public Path root() {
+        return root;
+    }
+
+    /** Legacy data folder to migrate once, or {@code null} when isolated. */
+    public Path legacyHome() {
+        return legacyHome;
     }
 
     public Path settingsFile() {
-        return home.resolve("settings.json");
+        return root.resolve("settings.json");
     }
 
     public Path accountsFile() {
-        return home.resolve("accounts.json");
-    }
-
-    public Path instancesDir() {
-        return home.resolve("instances");
+        return root.resolve("accounts.json");
     }
 
     public Path cacheDir() {
-        return home.resolve("cache");
+        return root.resolve("cache");
     }
 
-    /** Directorio de juego global compartido (contiene versions, libraries, assets y mods). */
+    /** Global game directory (the Minecraft root itself). */
     public Path gameDirectory() {
-        return gameDirectory;
-    }
-
-    public void setGameDirectory(Path directory) {
-        if (directory == null) {
-            return;
-        }
-        this.gameDirectory = directory.toAbsolutePath().normalize();
+        return root;
     }
 
     public Path versionsDir() {
-        return gameDirectory.resolve("versions");
+        return root.resolve("versions");
     }
 
     public Path librariesDir() {
-        return gameDirectory.resolve("libraries");
+        return root.resolve("libraries");
     }
 
     public Path assetsDir() {
-        return gameDirectory.resolve("assets");
+        return root.resolve("assets");
     }
 
     public Path indexesDir() {
@@ -91,12 +94,12 @@ public final class ChuloPaths {
     }
 
     public Path modsDir() {
-        return gameDirectory.resolve("mods");
+        return root.resolve("mods");
     }
 
-    /** Archivo que los instaladores de loaders usan para detectar la carpeta. */
+    /** File that mod loader installers use to detect the game directory. */
     public Path launcherProfilesFile() {
-        return gameDirectory.resolve("launcher_profiles.json");
+        return root.resolve("launcher_profiles.json");
     }
 
     public Path javaDir() {
@@ -108,11 +111,16 @@ public final class ChuloPaths {
     }
 
     public Path backupDir() {
-        return home.resolve("backup");
+        return root.resolve("backup");
     }
 
     public Path logsDir() {
-        return home.resolve("logs");
+        return root.resolve("logs");
+    }
+
+    /** Per-version extracted natives shared by every profile. */
+    public Path nativesDir(String versionId) {
+        return root.resolve("natives").resolve(versionId);
     }
 
     public Path versionDir(String versionId) {
@@ -127,17 +135,11 @@ public final class ChuloPaths {
         return versionDir(versionId).resolve(versionId + ".jar");
     }
 
-    public Path instanceDir(String instanceId) {
-        return instancesDir().resolve(instanceId);
-    }
-
     public void ensureDirectories() throws IOException {
-        Files.createDirectories(home);
-        Files.createDirectories(instancesDir());
+        Files.createDirectories(root);
         Files.createDirectories(cacheDir());
         Files.createDirectories(backupDir());
         Files.createDirectories(logsDir());
-        Files.createDirectories(gameDirectory);
         Files.createDirectories(versionsDir());
         Files.createDirectories(librariesDir());
         Files.createDirectories(assetsDir());

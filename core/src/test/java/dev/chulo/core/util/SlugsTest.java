@@ -13,7 +13,7 @@ class SlugsTest {
     @Test
     void normalizesNames() {
         assertEquals("1-8-9-forge-n", Slugs.slug("1.8.9 Forge ñ"));
-        assertEquals("instancia", Slugs.slug("!!!"));
+        assertEquals("perfil", Slugs.slug("!!!"));
         assertTrue(Slugs.slug("x".repeat(100)).length() <= 40);
     }
 

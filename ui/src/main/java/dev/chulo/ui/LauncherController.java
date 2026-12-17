@@ -10,9 +10,9 @@ import dev.chulo.core.auth.AuthException;
 import dev.chulo.core.auth.AuthService;
 import dev.chulo.core.auth.LoginRequest;
 import dev.chulo.core.auth.Session;
-import dev.chulo.core.instance.CreateRequest;
-import dev.chulo.core.instance.Instance;
-import dev.chulo.core.instance.InstanceService;
+import dev.chulo.core.profile.ProfileRequest;
+import dev.chulo.core.profile.Profile;
+import dev.chulo.core.profile.ProfileService;
 import dev.chulo.core.launch.LaunchPlan;
 import dev.chulo.core.util.ProgressEvent;
 import dev.chulo.core.util.ProgressListener;
@@ -53,22 +53,22 @@ public class LauncherController {
 
     // ===== Inyección de Chulo core =====
     private Chulo chulo;
-    private InstanceService instanceService;
+    private ProfileService profileService;
     private VersionService versionService;
     private dev.chulo.core.install.InstallService installer;
-    private dev.chulo.core.instance.InstanceStore instanceStore;
+    private dev.chulo.core.profile.ProfileStore profileStore;
     private AuthService authService;
     private AccountStore accountStore;
 
     // ===== Componentes FXML (Izquierda) =====
     @FXML private TabPane tabWidget;
     @FXML private TextArea consoleText;
-    @FXML private TableView<Instance> tableProfiles;
-    @FXML private TableColumn<Instance, String> colProfileName;
-    @FXML private TableColumn<Instance, String> colUser;
-    @FXML private TableColumn<Instance, String> colVersion;
-    @FXML private TableColumn<Instance, String> colModLoader;
-    @FXML private TableColumn<Instance, String> colAccountType;
+    @FXML private TableView<Profile> tableProfiles;
+    @FXML private TableColumn<Profile, String> colProfileName;
+    @FXML private TableColumn<Profile, String> colUser;
+    @FXML private TableColumn<Profile, String> colVersion;
+    @FXML private TableColumn<Profile, String> colModLoader;
+    @FXML private TableColumn<Profile, String> colAccountType;
 
     // ===== Componentes FXML (Pestaña Versiones) =====
     @FXML private TableView<VersionSummary> tableVersions;
@@ -95,7 +95,7 @@ public class LauncherController {
 
     // ===== Componentes FXML (Derecha - Panel Perfil) =====
     @FXML private Label lblPerfil;
-    @FXML private ComboBox<Instance> comboPerfiles;
+    @FXML private ComboBox<Profile> comboPerfiles;
     @FXML private Label lblVersionStatic;
     @FXML private Label lblEstadoStatic;
     @FXML private Button btnNuevoPerfil;
@@ -116,10 +116,10 @@ public class LauncherController {
     @FXML private Button btnPlayGame;
 
     // ===== Estado interno =====
-    private Instance currentProfile;      // perfil seleccionado en comboPerfiles
+    private Profile currentProfile;      // perfil seleccionado en comboPerfiles
     private Session currentSession;       // sesión activa (null = no conectado)
     private ContextMenu profileContextMenu; // menú contextual activo de tableProfiles
-    private Instance sessionProfile;      // perfil al que pertenece currentSession
+    private Profile sessionProfile;      // perfil al que pertenece currentSession
     private int sessionGeneration;        // evita aplicar restauraciones antiguas
 
     private List<VersionSummary> availableVersions = List.of();
@@ -135,10 +135,10 @@ public class LauncherController {
     // ============================================================
     public void setChulo(Chulo chulo) {
         this.chulo = chulo;
-        this.instanceService = chulo.instances();
+        this.profileService = chulo.profiles();
         this.versionService = chulo.versions();
         this.installer = chulo.installer();
-        this.instanceStore = chulo.instanceStore();
+        this.profileStore = chulo.profileStore();
         this.authService = chulo.authService();
         this.accountStore = chulo.accountStore();
     }
@@ -162,10 +162,16 @@ public class LauncherController {
             logConsole("[OK] launcher_profiles.json creado en " + chulo.paths().gameDirectory()
                     + ". Ya puedes instalar Forge/Fabric/NeoForge sin instalar antes la versión vanilla.");
         }
+        var migration = chulo.legacyMigration();
+        if (migration != null && migration.migrated()) {
+            logConsole("[OK] Datos migrados desde " + migration.source() + ": "
+                    + migration.profilesCopied() + " perfiles y " + migration.filesCopied()
+                    + " archivos. La carpeta original se conserva como respaldo.");
+        }
     }
 
     /**
-     * Shows profile names (not {@link Instance#toString()}) in the combo and
+     * Shows profile names (not {@link Profile#toString()}) in the combo and
      * keeps the "Perfil:" label from being squeezed to an ellipsis.
      */
     private void setupProfileCombo() {
@@ -177,10 +183,10 @@ public class LauncherController {
         comboPerfiles.setButtonCell(profileListCell());
     }
 
-    private static ListCell<Instance> profileListCell() {
+    private static ListCell<Profile> profileListCell() {
         return new ListCell<>() {
             @Override
-            protected void updateItem(Instance profile, boolean empty) {
+            protected void updateItem(Profile profile, boolean empty) {
                 super.updateItem(profile, empty);
                 setText(empty || profile == null ? "" : profile.name);
             }
@@ -203,7 +209,7 @@ public class LauncherController {
         tableProfiles.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         colProfileName.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().name));
         colUser.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().account));
-        colVersion.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().mcVersion));
+        colVersion.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().versionId));
         colModLoader.setCellValueFactory(d -> new SimpleStringProperty(d.getValue().loaderDisplay()));
         colAccountType.setCellValueFactory(d -> new SimpleStringProperty(
                 accountTypeLabel(d.getValue().accountRef == null ? null : d.getValue().accountRef.provider)
@@ -220,7 +226,7 @@ public class LauncherController {
                 e.consume();
                 return;
             }
-            TableRow<Instance> row = rowUnder(e);
+            TableRow<Profile> row = rowUnder(e);
             if (row != null && !row.isEmpty()) {
                 showContextMenu(row.getItem(), e.getScreenX(), e.getScreenY());
                 e.consume();
@@ -252,12 +258,12 @@ public class LauncherController {
 
     /** Resolves the {@link TableRow} that owns the event target, if any. */
     @SuppressWarnings("unchecked")
-    private TableRow<Instance> rowUnder(MouseEvent e) {
+    private TableRow<Profile> rowUnder(MouseEvent e) {
         Node node = e.getPickResult().getIntersectedNode();
         while (node != null && !(node instanceof TableRow)) {
             node = node.getParent();
         }
-        return node instanceof TableRow ? (TableRow<Instance>) node : null;
+        return node instanceof TableRow ? (TableRow<Profile>) node : null;
     }
 
     private void setupComboAccountType() {
@@ -359,8 +365,8 @@ public class LauncherController {
      * no-op in JavaFX).
      */
     private void loadProfilesAsync(String selectId) {
-        runAsync(() -> instanceService.list(), profiles -> {
-            ObservableList<Instance> obs = FXCollections.observableArrayList(profiles);
+        runAsync(() -> profileService.list(), profiles -> {
+            ObservableList<Profile> obs = FXCollections.observableArrayList(profiles);
             tableProfiles.setItems(obs);
             comboPerfiles.setItems(obs);
 
@@ -373,7 +379,7 @@ public class LauncherController {
                 // Prefer the profile used last time so auto-login restores the
                 // right account after a restart.
                 String last = chulo.settings().lastProfileId;
-                Instance preferred = last == null ? null : obs.stream()
+                Profile preferred = last == null ? null : obs.stream()
                         .filter(p -> last.equals(p.id))
                         .findFirst()
                         .orElse(null);
@@ -386,7 +392,7 @@ public class LauncherController {
     /**
      * Remembers the selected profile so a restart can restore the same account.
      */
-    private void persistLastProfile(Instance profile) {
+    private void persistLastProfile(Profile profile) {
         if (profile == null || profile.id == null) {
             return;
         }
@@ -549,12 +555,12 @@ public class LauncherController {
         lblModsStatus.setText("Selecciona un perfil para ver sus mods.");
     }
 
-    private Path modsDir(Instance profile) {
-        return instanceStore.gameDirectory(profile.id).resolve("mods");
+    private Path modsDir() {
+        return chulo.paths().modsDir();
     }
 
-    private void loadModsAsync(Instance profile) {
-        Path dir = modsDir(profile);
+    private void loadModsAsync(Profile profile) {
+        Path dir = modsDir();
         lblModsStatus.setText("Cargando mods de " + profile.name + "...");
         runAsync(() -> listMods(dir), mods -> {
             tableMods.setItems(FXCollections.observableArrayList(mods));
@@ -606,8 +612,8 @@ public class LauncherController {
         if (files == null || files.isEmpty()) {
             return;
         }
-        Path dir = modsDir(currentProfile);
-        Instance target = currentProfile;
+        Path dir = modsDir();
+        Profile target = currentProfile;
         runAsync(() -> {
             Files.createDirectories(dir);
             int copied = 0;
@@ -632,7 +638,7 @@ public class LauncherController {
             logConsole("[ERROR] Selecciona un mod en la tabla.");
             return;
         }
-        Instance target = currentProfile;
+        Profile target = currentProfile;
         runAsync(() -> {
             Path src = sel.path();
             Path dst;
@@ -664,7 +670,7 @@ public class LauncherController {
                 "Eliminar: " + sel.name(),
                 "¿Seguro que quieres eliminar este mod?");
         alert.showAndWait().filter(b -> b == ButtonType.OK).ifPresent(b -> {
-            Instance target = currentProfile;
+            Profile target = currentProfile;
             runAsync(() -> {
                 Files.deleteIfExists(sel.path());
                 return true;
@@ -695,8 +701,8 @@ public class LauncherController {
     // ============================================================
     // Helpers UI
     // ============================================================
-    private void updateSideProfileInfo(Instance profile) {
-        lblVersionStatic.setText("Versión: " + profile.mcVersion + " (" + profile.loaderDisplay() + ")");
+    private void updateSideProfileInfo(Profile profile) {
+        lblVersionStatic.setText("Versión: " + profile.versionId + " (" + profile.loaderDisplay() + ")");
         boolean isConnected = currentSession != null && sessionProfile != null && sessionProfile.id.equals(profile.id);
         lblEstadoStatic.setText("Estado: " + (isConnected ? "Conectado" : "Desconectado"));
     }
@@ -706,13 +712,13 @@ public class LauncherController {
      * auto-login restores the right provider after a restart (offline, Ely.by
      * or Microsoft).
      */
-    private void syncAccountTypeWithProfile(Instance profile) {
+    private void syncAccountTypeWithProfile(Profile profile) {
         if (profile != null && profile.accountRef != null && profile.accountRef.isValid()) {
             comboAccountType.getSelectionModel().select(accountTypeLabel(profile.accountRef.provider));
         }
     }
 
-    private void updateStackedWidgetForProfile(Instance profile) {
+    private void updateStackedWidgetForProfile(Profile profile) {
         boolean isConnected = currentSession != null && sessionProfile != null && sessionProfile.id.equals(profile.id);
         if (isConnected) {
             lblWelcomeUser.setText("Bienvenido, " + profile.account + "!");
@@ -731,7 +737,7 @@ public class LauncherController {
      * that are still stored in {@code accounts.json}. A profile that was never
      * authenticated (or that only has a display name) must show the login form.
      */
-    private static boolean hasChainedAccount(Instance profile, String selectedProvider) {
+    private static boolean hasChainedAccount(Profile profile, String selectedProvider) {
         return profile != null && profile.sessionActive
                 && profile.accountRef != null && profile.accountRef.isValid()
                 && profile.accountRef.provider != null
@@ -745,7 +751,7 @@ public class LauncherController {
      * otherwise the login form is shown every time the profile is loaded or
      * switched to.
      */
-    private void applySessionForProfile(Instance profile, String selectedProvider) {
+    private void applySessionForProfile(Profile profile, String selectedProvider) {
         if (profile == null) {
             return;
         }
@@ -782,7 +788,7 @@ public class LauncherController {
     }
 
     /** Restores a session from the chained account reference. */
-    private Session restoreSession(Instance profile) {
+    private Session restoreSession(Profile profile) {
         Account account = accountStore.findByProviderAndUuid(
                         profile.accountRef.provider, profile.accountRef.uuid)
                 .orElseThrow(() -> new AuthException("La cuenta " + profile.accountRef.name
@@ -800,7 +806,7 @@ public class LauncherController {
     /**
      * Logs in with the selected provider. The account is persisted globally in
      * {@code accounts.json} and chained to the selected profile through an
-     * {@link Instance.AccountRef}; when there is no profile at all, a default
+     * {@link Profile.AccountRef}; when there is no profile at all, a default
      * one is created from the username and the latest release.
      */
     private void handleConnect() {
@@ -832,16 +838,16 @@ public class LauncherController {
         }
 
         String provider = providerId(typeLabel);
-        Instance selected = currentProfile;
+        Profile selected = currentProfile;
 
         runAsync(() -> {
             Account account = authService.login(provider, new LoginRequest(user, password));
             boolean created = false;
-            Instance profile = selected;
+            Profile profile = selected;
             if (profile == null) {
                 // No profile yet: create a default one chained to this account.
                 String version = versionService.latestRelease();
-                profile = instanceService.create(new CreateRequest(
+                profile = profileService.create(new ProfileRequest(
                         account.username(), version, 512, 2048, null, null,
                         account.username(), "vanilla"));
                 created = true;
@@ -849,19 +855,19 @@ public class LauncherController {
 
             // Persist the account reference on the profile (accounts live in the
             // global store; the profile only keeps a lightweight reference).
-            Instance persisted = copyInstance(profile);
+            Profile persisted = copyProfile(profile);
             persisted.account = account.username();
-            persisted.accountRef = new Instance.AccountRef(
+            persisted.accountRef = new Profile.AccountRef(
                     account.provider(), account.uuid(), account.username());
             // The profile is authenticated only while the user keeps the session
             // open; «Desconectar» clears this flag and the account reference.
             persisted.sessionActive = true;
             persisted.lastPlayed = java.time.Instant.now().toString();
-            instanceService.update(persisted);
+            profileService.update(persisted);
             return new LoginResult(account.toSession(), profile, persisted.accountRef,
                     persisted.lastPlayed, created);
         }, result -> {
-            Instance profile = result.profile();
+            Profile profile = result.profile();
             profile.account = result.session().username();
             profile.accountRef = result.accountRef();
             profile.sessionActive = true;
@@ -880,7 +886,7 @@ public class LauncherController {
             tableProfiles.refresh();
             if (result.created()) {
                 logConsole("[OK] Perfil creado automáticamente: " + profile.name
-                        + " (" + profile.mcVersion + ")");
+                        + " (" + profile.versionId + ")");
             }
             logConsole("[OK] Sesión iniciada: " + result.session().username()
                     + " (" + accountTypeLabel(result.session().provider()) + ")");
@@ -888,7 +894,7 @@ public class LauncherController {
     }
 
     /** Result of a successful connect action. */
-    private record LoginResult(Session session, Instance profile, Instance.AccountRef accountRef,
+    private record LoginResult(Session session, Profile profile, Profile.AccountRef accountRef,
                                String lastPlayed, boolean created) {
     }
 
@@ -898,16 +904,16 @@ public class LauncherController {
             logConsole("[INFO] No hay una sesión activa que cerrar.");
             return;
         }
-        Instance profile = currentProfile;
+        Profile profile = currentProfile;
         // Persist the disconnected state: the profile JSON must not keep the
         // account reference, or the next start (or profile switch) would
         // restore the account through auto-login without asking for credentials.
-        Instance updated = copyInstance(profile);
+        Profile updated = copyProfile(profile);
         updated.sessionActive = false;
         updated.accountRef = null;
         updated.account = "Jugador";
         try {
-            instanceService.update(updated);
+            profileService.update(updated);
         } catch (RuntimeException e) {
             showAlert(null, Alert.AlertType.ERROR, "No se pudo desconectar", e.getMessage());
             return;
@@ -936,12 +942,12 @@ public class LauncherController {
             return;
         }
 
-        logConsole("[INFO] Preparando lanzamiento: " + currentProfile.name + " (" + currentProfile.mcVersion + ")...");
+        logConsole("[INFO] Preparando lanzamiento: " + currentProfile.name + " (" + currentProfile.versionId + ")...");
         btnPlayGame.setDisable(true);
 
         runAsync(() -> {
             // Planificar lanzamiento (descarga librerías, assets, natives, Java si falta)
-            LaunchPlan plan = instanceService.plan(currentProfile, currentSession, new ConsoleProgressListener(this::logConsole));
+            LaunchPlan plan = profileService.plan(currentProfile, currentSession, new ConsoleProgressListener(this::logConsole));
             return plan;
         }, plan -> {
             logConsole("[OK] Plan de lanzamiento listo. Java: " + plan.javaExecutable());
@@ -951,7 +957,7 @@ public class LauncherController {
             Task<Integer> launchTask = new Task<>() {
                 @Override
                 protected Integer call() throws Exception {
-                    return instanceService.launch(currentProfile, currentSession,
+                    return profileService.launch(currentProfile, currentSession,
                             new ConsoleProgressListener(LauncherController.this::logConsole),
                             LauncherController.this::logConsole);
                 }
@@ -975,8 +981,8 @@ public class LauncherController {
     // ============================================================
     // Diálogo Editor de Perfil (Nuevo / Editar)
     // ============================================================
-    private void showProfileEditorDialog(Instance profileToEdit) {
-        Dialog<Instance> dialog = new Dialog<>();
+    private void showProfileEditorDialog(Profile profileToEdit) {
+        Dialog<Profile> dialog = new Dialog<>();
         dialog.setTitle("Editor de Perfil");
         dialog.setHeaderText(null);
         // Logo in the dialog title bar and a proper owner so it never opens
@@ -999,7 +1005,7 @@ public class LauncherController {
         // The accepted profile is passed through this holder instead of the
         // Dialog result: close()/hide() and the close-request handler make the
         // result unreliable across JavaFX versions.
-        Instance[] accepted = new Instance[1];
+        Profile[] accepted = new Profile[1];
 
         // --- Controles de Información de Perfil ---
         TextField txtName = new TextField(profileToEdit != null ? profileToEdit.name : "Nuevo Perfil");
@@ -1075,7 +1081,7 @@ public class LauncherController {
 
         // Remember the last explicitly chosen version so toggling a filter does
         // not silently jump to the first item of the list.
-        String[] lastSelection = {profileToEdit != null ? profileToEdit.mcVersion : null};
+        String[] lastSelection = {profileToEdit != null ? profileToEdit.versionId : null};
         comboVersion.valueProperty().addListener((obs, oldV, newV) -> {
             if (newV != null) {
                 lastSelection[0] = newV.id();
@@ -1114,7 +1120,7 @@ public class LauncherController {
 
         if (profileToEdit != null) {
             VersionSummary current = baseVersions.stream()
-                    .filter(v -> v.id().equals(profileToEdit.mcVersion))
+                    .filter(v -> v.id().equals(profileToEdit.versionId))
                     .findFirst().orElse(null);
             // Enable the option matching the edited version so it is listed.
             if (current != null && current.type() != null) {
@@ -1130,7 +1136,7 @@ public class LauncherController {
                 comboVersion.setValue(current);
             } else {
                 // Local/loader version not in the manifest: show its ID so it is kept.
-                comboVersion.getEditor().setText(profileToEdit.mcVersion);
+                comboVersion.getEditor().setText(profileToEdit.versionId);
             }
         } else {
             applyVersionFilter.run();
@@ -1174,7 +1180,7 @@ public class LauncherController {
 
         TextArea txtJvmArgs = new TextArea(customArgs
                 ? String.join(" ", profileToEdit.jvmArgs)
-                : String.join(" ", Instance.DEFAULT_JVM_ARGS));
+                : String.join(" ", Profile.DEFAULT_JVM_ARGS));
         txtJvmArgs.setWrapText(true);
         txtJvmArgs.setPrefRowCount(3);
 
@@ -1194,7 +1200,7 @@ public class LauncherController {
         chkCustomJava.setSelected(customJava);
         chkCustomArgs.setSelected(customArgs);
         // Disabled controls keep showing the value that would be used, but the
-        // stored instance falls back to the automatic/detected defaults.
+        // stored profile falls back to the automatic/detected defaults.
         txtJavaPath.disableProperty().bind(chkCustomJava.selectedProperty().not());
         btnJavaBrowse.disableProperty().bind(chkCustomJava.selectedProperty().not());
         txtJvmArgs.disableProperty().bind(chkCustomArgs.selectedProperty().not());
@@ -1254,16 +1260,16 @@ public class LauncherController {
             chkCustomJava.setSelected(false);
             txtJavaPath.setText(defaultJavaPath);
             chkCustomArgs.setSelected(false);
-            txtJvmArgs.setText(String.join(" ", Instance.DEFAULT_JVM_ARGS));
+            txtJvmArgs.setText(String.join(" ", Profile.DEFAULT_JVM_ARGS));
             txtRamMin.setText("512");
             txtRamMax.setText(String.valueOf(chulo.settings().defaultMaxMemoryMiB));
             logConsole("[INFO] Formulario de perfil restablecido (Launcher Reset)");
         });
         btnFolder.setOnAction(e -> openGameFolder(txtGameDir.getText()));
         btnSave.setOnAction(e -> {
-            Instance built;
+            Profile built;
             try {
-                built = buildInstanceFromForm(profileToEdit, txtName, txtResX, txtResY, comboVersion,
+                built = buildProfileFromForm(profileToEdit, txtName, txtResX, txtResY, comboVersion,
                         chkCustomJava, txtJavaPath, chkCustomArgs, txtJvmArgs, txtRamMin, txtRamMax);
             } catch (IllegalArgumentException ex) {
                 // Validation failures must be visible: logging to the console
@@ -1285,30 +1291,30 @@ public class LauncherController {
         dialog.getDialogPane().setPrefWidth(640);
 
         dialog.showAndWait();
-        Instance inst = accepted[0];
+        Profile inst = accepted[0];
         if (inst == null) {
             return; // cancelled or closed
         }
         runAsync(() -> {
                 if (profileToEdit != null) {
-                    Instance toUpdate = copyInstance(profileToEdit);
+                    Profile toUpdate = copyProfile(profileToEdit);
                     toUpdate.name = inst.name;
-                    toUpdate.mcVersion = inst.mcVersion;
+                    toUpdate.versionId = inst.versionId;
                     toUpdate.loader = inst.loader;
                     toUpdate.resolution = inst.resolution;
                     toUpdate.java = inst.java;
                     toUpdate.memory = inst.memory;
                     toUpdate.jvmArgs = inst.jvmArgs;
-                    return instanceService.update(toUpdate);
+                    return profileService.update(toUpdate);
                 } else {
-                    Instance created = instanceService.create(new CreateRequest(
-                            inst.name, inst.mcVersion, inst.memory.minMiB, inst.memory.maxMiB,
+                    Profile created = profileService.create(new ProfileRequest(
+                            inst.name, inst.versionId, inst.memory.minMiB, inst.memory.maxMiB,
                             inst.java.path, inst.resolution,
                             inst.account, inst.loader == null ? "vanilla" : inst.loader.type
                     ));
                     if (inst.jvmArgs != null && !inst.jvmArgs.isEmpty()) {
                         created.jvmArgs = inst.jvmArgs;
-                        return instanceService.update(created);
+                        return profileService.update(created);
                     }
                     return created;
                 }
@@ -1386,7 +1392,7 @@ public class LauncherController {
         return label;
     }
 
-    private Instance buildInstanceFromForm(Instance profileToEdit, TextField txtName,
+    private Profile buildProfileFromForm(Profile profileToEdit, TextField txtName,
                                            TextField txtResX, TextField txtResY,
                                            ComboBox<VersionSummary> comboVersion,
                                            CheckBox chkCustomJava, TextField txtJavaPath,
@@ -1409,24 +1415,24 @@ public class LauncherController {
         }
         VersionSummary ver = comboVersion.getValue();
         String typed = comboVersion.getEditor() == null ? null : comboVersion.getEditor().getText();
-        String mcVersion;
+        String versionId;
         if (typed != null && !typed.isBlank()) {
-            mcVersion = typed.trim();
+            versionId = typed.trim();
         } else if (ver != null) {
-            mcVersion = ver.id();
+            versionId = ver.id();
         } else {
-            mcVersion = profileToEdit != null ? profileToEdit.mcVersion : null;
+            versionId = profileToEdit != null ? profileToEdit.versionId : null;
         }
-        if (mcVersion == null || mcVersion.isBlank()) {
+        if (versionId == null || versionId.isBlank()) {
             throw new IllegalArgumentException("Selecciona una versión de Minecraft o escribe su ID.");
         }
-        if (!VersionService.isSafeVersionId(mcVersion)) {
-            throw new IllegalArgumentException("El ID de versión contiene caracteres no válidos: " + mcVersion);
+        if (!VersionService.isSafeVersionId(versionId)) {
+            throw new IllegalArgumentException("El ID de versión contiene caracteres no válidos: " + versionId);
         }
 
         // Custom Java location: only persisted while the checkbox is enabled;
         // when disabled the field is null so the launcher auto-detects/downloads.
-        Instance.JavaSettings javaSettings = new Instance.JavaSettings();
+        Profile.JavaSettings javaSettings = new Profile.JavaSettings();
         if (chkCustomJava.isSelected()) {
             String javaPath = txtJavaPath.getText() == null ? "" : txtJavaPath.getText().trim();
             if (javaPath.isEmpty()) {
@@ -1471,7 +1477,7 @@ public class LauncherController {
                     + " MiB) no puede ser menor que la mínima (" + minRam + " MiB).");
         }
 
-        Instance inst = new Instance();
+        Profile inst = new Profile();
         if (profileToEdit != null) {
             inst.id = profileToEdit.id;
             inst.createdAt = profileToEdit.createdAt;
@@ -1480,13 +1486,13 @@ public class LauncherController {
             inst.createdAt = java.time.Instant.now().toString();
         }
         inst.name = name;
-        inst.mcVersion = mcVersion;
-        inst.loader = new Instance.Loader(inferLoaderType(mcVersion), "");
+        inst.versionId = versionId;
+        inst.loader = new Profile.Loader(inferLoaderType(versionId), "");
         // The account/session state is not edited here: it is carried over from
-        // the stored profile (copyInstance) only when saving an existing one.
+        // the stored profile (copyProfile) only when saving an existing one.
         inst.account = profileToEdit != null ? profileToEdit.account : "Jugador";
-        inst.memory = new Instance.MemorySettings(minRam, maxRam);
-        inst.resolution = new Instance.Resolution(width, height);
+        inst.memory = new Profile.MemorySettings(minRam, maxRam);
+        inst.resolution = new Profile.Resolution(width, height);
         inst.java = javaSettings;
         inst.jvmArgs = jvmArgs;
         inst.normalize();
@@ -1639,7 +1645,7 @@ public class LauncherController {
     // ============================================================
     // Menú contextual (clic derecho en tabla)
     // ============================================================
-    private void showContextMenu(Instance profile, double screenX, double screenY) {
+    private void showContextMenu(Profile profile, double screenX, double screenY) {
         // Rebuild the menu for the clicked row and keep a single instance, so
         // repeated right-clicks never stack multiple popups.
         hideProfileContextMenu();
@@ -1676,7 +1682,7 @@ public class LauncherController {
         }
     }
 
-    private void confirmDelete(Instance profile) {
+    private void confirmDelete(Profile profile) {
         Alert alert = createThemedConfirm(
                 "Confirmar eliminación",
                 "Eliminar perfil: " + profile.name,
@@ -1684,7 +1690,7 @@ public class LauncherController {
 
         alert.showAndWait().filter(btn -> btn == ButtonType.OK).ifPresent(btn -> {
             runAsync(() -> {
-                instanceService.delete(profile);
+                profileService.delete(profile);
                 return true;
             }, ok -> {
                 // Si borrábamos el perfil actual, limpiar sesión
@@ -1701,26 +1707,26 @@ public class LauncherController {
     // ============================================================
     // Utilidades
     // ============================================================
-    private Instance copyInstance(Instance src) {
-        Instance dst = new Instance();
+    private Profile copyProfile(Profile src) {
+        Profile dst = new Profile();
         dst.id = src.id;
         dst.name = src.name;
-        dst.mcVersion = src.mcVersion;
-        dst.loader = new Instance.Loader(src.loader.type, src.loader.version);
-        dst.java = new Instance.JavaSettings();
+        dst.versionId = src.versionId;
+        dst.loader = new Profile.Loader(src.loader.type, src.loader.version);
+        dst.java = new Profile.JavaSettings();
         if (src.java != null) {
             dst.java.path = src.java.path;
             dst.java.major = src.java.major;
         }
-        dst.memory = src.memory == null ? new Instance.MemorySettings()
-                : new Instance.MemorySettings(src.memory.minMiB, src.memory.maxMiB);
+        dst.memory = src.memory == null ? new Profile.MemorySettings()
+                : new Profile.MemorySettings(src.memory.minMiB, src.memory.maxMiB);
         dst.jvmArgs = new java.util.ArrayList<>(src.jvmArgs);
         dst.gameArgs = new java.util.ArrayList<>(src.gameArgs);
         dst.resolution = src.resolution;
         dst.account = src.account;
         dst.sessionActive = src.sessionActive;
         if (src.accountRef != null) {
-            dst.accountRef = new Instance.AccountRef(
+            dst.accountRef = new Profile.AccountRef(
                     src.accountRef.provider, src.accountRef.uuid, src.accountRef.name);
         }
         dst.createdAt = src.createdAt;

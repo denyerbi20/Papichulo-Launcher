@@ -50,7 +50,7 @@ class AssetServiceTest {
                 """.formatted(hash, object.length);
         AssetIndex index = AssetIndex.parse("1.8", json);
 
-        Path gameDir = temp.resolve("instances/x/game");
+        Path gameDir = paths.gameDirectory();
         Path used = service.prepare(index, paths.assetsDir(), gameDir, ProgressListener.NOOP);
         assertEquals(paths.virtualAssetsDir().resolve("1.8"), used);
         assertEquals("hola", Files.readString(used.resolve("minecraft/sounds/a.ogg")));

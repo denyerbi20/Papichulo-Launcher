@@ -29,8 +29,9 @@ Papichulo-Launcher/            # Raíz Gradle activa
 │       ├─ java/               # Detección y descarga de runtimes
 │       ├─ install/            # Instalación vanilla, librerías
 │       ├─ launch/             # LaunchPlanner, GameLauncher, nativos
-│       ├─ instance/           # Instance, InstanceService, InstanceStore
+│       ├─ profile/            # Profile, ProfileService, ProfileStore
 │       ├─ imports/            # Importación de perfiles antiguos
+│       ├─ migrate/            # Migración única desde ~/.chulo
 │       └─ util/               # Descargas, hashes, JSON, slugs, progreso
 ├─ ui/                         # UI JavaFX
 │   ├─ src/main/java/dev/chulo/ui/
@@ -81,7 +82,7 @@ java -jar ../MiLauncher/Papichulo-Launcher.jar
 Aislar los datos durante pruebas:
 
 ```bash
-export CHULO_HOME=/tmp/chulo-datos
+export CHULO_MINECRAFT=/tmp/chulo-datos
 ```
 
 ## Arquitectura actual
@@ -93,12 +94,12 @@ export CHULO_HOME=/tmp/chulo-datos
     Mi Personaje).
   - Derecha: panel lateral fijo (~260 px) con perfil activo y botón de juego.
   - Login/conectado mediante `StackPane` (`pageLogin` / `pageConnected`).
-- **Perfiles**: `InstanceService` + `InstanceStore` (`CHULO_HOME/instances/<id>/instance.json`).
-  Los perfiles son configuraciones de lanzamiento; el juego, librerías, assets y mods viven en
-  un único `.minecraft` global.
+- **Perfiles**: `ProfileService` + `ProfileStore` sobre `launcher_profiles.json` (formato legacy
+  + bloque `chulo`). Los perfiles son configuraciones de lanzamiento; el juego, librerías, assets
+  y mods viven en la misma raíz `.minecraft`.
 - **Cuentas**: `AuthService` con proveedores `offline` y `elyby`; las cuentas se guardan en
-  `CHULO_HOME/accounts.json` (`AccountStore`, permisos `0600`) y el perfil las referencia con
-  `Instance.accountRef`. Si se pulsa «Conectar» sin perfil, se crea uno con el nombre de usuario
+  `<raíz>/accounts.json` (`AccountStore`, permisos `0600`) y el perfil las referencia con
+  `Profile.accountRef`. Si se pulsa «Conectar» sin perfil, se crea uno con el nombre de usuario
   y la última `release` del manifiesto.
 - **Versiones**: `VersionService` lee el manifiesto real de Mojang y detecta versiones locales;
   `VersionResolver` fusiona `inheritsFrom`; `InstallService` descarga el padre vanilla y usa las
@@ -108,13 +109,18 @@ export CHULO_HOME=/tmp/chulo-datos
 
 ## Dónde se guardan los datos
 
-- **`CHULO_HOME`** (por defecto `~/.chulo`): `settings.json`, `accounts.json`,
-  `instances/`, `cache/{java,manifests}/`, `backup/` y `logs/`.
-- **`.minecraft` global** (`Settings.gameDirectory`, por defecto `~/.minecraft`): `versions/`,
-  `libraries/`, `assets/` y `mods/`.
+Todo vive bajo una única raíz de Minecraft (por defecto `~/.minecraft`), aislable con
+`CHULO_MINECRAFT` (`CHULO_HOME` es un alias depreciado) o `--data-dir`:
 
-`ChuloPaths` resuelve `CHULO_HOME` y el directorio de juego. `InstanceStore.gameDirectory(id)`
-devuelve el directorio global.
+- `launcher_profiles.json`: perfiles (formato legacy + bloque `chulo`), conservando campos
+  desconocidos y `settings`/`version`/`selectedProfile`.
+- `settings.json`, `accounts.json`, `cache/{java,manifests}/`, `backup/` y `logs/`.
+- `versions/`, `libraries/`, `assets/`, `mods/` y `natives/<versión>/`.
+
+`ChuloPaths` resuelve todas las rutas desde `root()`. `Settings.gameDirectory` ya no existe: la
+raíz de Minecraft es la raíz de datos. Al arrancar con la ruta por defecto, si existe `~/.chulo`,
+`LegacyMigration` copia sus datos una sola vez a `~/.minecraft` sin modificar `.chulo`; el
+marcador `legacy-migration.json` la hace idempotente.
 
 ## Loaders y mods
 
@@ -128,7 +134,7 @@ devuelve el directorio global.
   existente; `Chulo.createdLauncherProfiles()` informa de si se acaba de crear para que la UI lo
   anuncie en la pestaña Consola.
 - **Selección de versión**: `VersionService.localVersions()` detecta
-  `<gameDirectory>/versions/<id>/<id>.json`; la UI las muestra como tipo `local` y las une al
+  `<raíz>/versions/<id>/<id>.json`; la UI las muestra como tipo `local` y las une al
   manifiesto sin duplicar IDs. El `ComboBox` es editable para escribir un ID manual
   (p. ej. `1.20.1-forge-47.2.0`).
 - **Herencia** (`inheritsFrom`): `VersionResolver` resuelve la cadena, detecta ciclos y fusiona
@@ -138,13 +144,12 @@ devuelve el directorio global.
   `arguments` (`jvm`/`game` concatenados), `minecraftArguments`, `assetIndex`, `client`,
   `javaVersion` y `logging`. Devuelve el ID raíz que aporta el cliente.
 - **Descargas**: solo se completa el **padre vanilla** (cliente, librerías vanilla y assets).
-  Las librerías del loader se verifican en `<gameDirectory>/libraries` y nunca se descargan; si
+  Las librerías del loader se verifican en `<raíz>/libraries` y nunca se descargan; si
   falta una, se lanza un error claro que pide reinstalar el loader.
 - **Nativos**: `LibraryResolver` añade al classpath el artefacto de las librerías antiguas que
   declaran a la vez un JAR principal y un clasificador de nativos (por ejemplo
   `com.mojang:text2speech`); solo el clasificador se extrae en la carpeta de nativos.
-- **Mods**: la pestaña opera sobre `<gameDirectory>/mods` (global): añadir, activar/desactivar,
-  borrar.
+- **Mods**: la pestaña opera sobre `<raíz>/mods` (global): añadir, activar/desactivar, borrar.
 
 ## Cuentas
 
@@ -160,21 +165,21 @@ devuelve el directorio global.
   no pueden iniciar sesión con usuario y contraseña directos: falta el OAuth web. `AuthlibInjector`
   consulta la API oficial (`https://authlib-injector.yushi.moe/artifact/latest.json`) para
   resolver la URL y el SHA-256 del release actual (el asset cambia de nombre por versión), con
-  la API de GitHub como respaldo; descarga a `CHULO_HOME/cache/authlib-injector.jar` y añade el
+  la API de GitHub como respaldo; descarga a `<raíz>/cache/authlib-injector.jar` y añade el
   `-javaagent` solo en sesiones Ely.by.
 - **Auto-login**: el flag `Settings.autoLogin` se persiste en `settings.json` y se restaura al
   arrancar. La casilla solo restaura cuentas con las que el usuario ya inició sesión antes y que
-  siguen guardadas en `accounts.json`; además, el proveedor de `Instance.accountRef` debe coincidir
+  siguen guardadas en `accounts.json`; además, el proveedor de `Profile.accountRef` debe coincidir
   con el tipo de cuenta seleccionado (offline, Ely.by o Microsoft) y el perfil debe tener
-  `Instance.sessionActive = true`. Si no hay autenticación previa, marcar la casilla solo persiste
+  `Profile.sessionActive = true`. Si no hay autenticación previa, marcar la casilla solo persiste
   el flag y no crea ninguna sesión. Al desmarcarla se cierra la sesión y no se restaura.
   `Settings.lastProfileId` recuerda el último perfil y `syncAccountTypeWithProfile()` alinea el
   selector con el proveedor del perfil al cargarlo.
 - **Desconectar**: además de cerrar la sesión en memoria, `handleDisconnect()` persiste el perfil
   como desconectado: `sessionActive = false`, `accountRef = null` y `account = "Jugador"`. Así el
-  auto-login no puede restaurar la cuenta al reiniciar ni al volver a seleccionar el perfil. Los
-  `instance.json` antiguos no tienen `sessionActive` (se leen como `false`); si aún guardaban un
-  `accountRef`, `InstanceStore.read()` reescribe el archivo como perfil desconectado.
+  auto-login no puede restaurar la cuenta al reiniciar ni al volver a seleccionar el perfil. Las
+  entradas sin `sessionActive` se leen como desconectadas y `ProfileStore` las reescribe como
+  perfil desconectado si aún guardaban un `accountRef`.
 - **UI**: el selector ofrece `NoPremium`, `Ely.by` y `Premium (Microsoft)`; Premium solo avisa de
   que llegará más adelante. «Registrarse» abre la web del proveedor.
 
@@ -183,12 +188,12 @@ devuelve el directorio global.
 - Sección **Java** con dos casillas: **Ubicación de Java** y **Argumentos Java**.
   - Ubicación: `TextField` + botón de carpeta. El botón abre un `FileChooser` para elegir el
     **ejecutable** (`bin/java` o `bin/java.exe`), no la carpeta; el filtro principal es
-    «Ejecutable de Java». Desactivada → `Instance.java.path = null` (JavaService detecta/descarga).
+    «Ejecutable de Java». Desactivada → `Profile.java.path = null` (JavaService detecta/descarga).
     Activada → se persiste la ruta del ejecutable y se valida que exista.
   - Argumentos: `TextArea`; desactivada → `jvmArgs` vacío y `LaunchPlanner` aplica
-    `Instance.DEFAULT_JVM_ARGS`; activada → se separa por espacios y se guarda en `jvmArgs`.
+    `Profile.DEFAULT_JVM_ARGS`; activada → se separa por espacios y se guarda en `jvmArgs`.
 - Memoria RAM del juego: campos `Mínima:` y `Máxima:` en MiB, siempre editables e independientes
-  de la casilla de argumentos. Se guardan en `Instance.memory` y `LaunchPlanner` los aplica como
+  de la casilla de argumentos. Se guardan en `Profile.memory` y `LaunchPlanner` los aplica como
   `-Xms`/`-Xmx` (por ejemplo, `4096` = 4 GB). Los valores por defecto son 512/2048 MiB.
 - El campo `Ubicación:` del editor muestra la ruta del `.minecraft` global (solo lectura), no
   `java.path`.
@@ -207,13 +212,13 @@ devuelve el directorio global.
 - **FXML**: la lógica vive en `LauncherController`; los `@FXML` se inyectan y se configuran en
   `initializeAsync()`.
 - **Tema**: colores y estilos centralizados en `legacy-launcher.css`.
-- **Cuentas por perfil**: `Instance.accountRef` referencia una cuenta de `accounts.json` y solo
-  existe mientras `Instance.sessionActive` sea `true` (ambos se limpian al desconectar o al leer
-  un `instance.json` antiguo sin el flag); `Instance.account` es el nombre visible (compatibilidad)
-  y `"Jugador"` significa «sin cuenta».
+- **Cuentas por perfil**: `Profile.accountRef` referencia una cuenta de `accounts.json` y solo
+  existe mientras `Profile.sessionActive` sea `true` (ambos se limpian al desconectar o al leer
+  una entrada antigua sin el flag); `Profile.account` es el nombre visible (compatibilidad) y
+  `"Jugador"` significa «sin cuenta».
 - **`Dialog` de JavaFX**: `close()` reinicia el resultado a `null` (`setResultAndClose(null, true)`);
   `setResult(x); close();` pierde `x`. En el editor de perfil el valor aceptado se pasa por un
-  contenedor (`Instance[]`) y el diálogo se cierra con `hide()`.
+  contenedor (`Profile[]`) y el diálogo se cierra con `hide()`.
 - **Validación de formularios**: los errores del editor se muestran con una `Alert` modal; no
   basta con escribir en la pestaña Consola.
 - **Selección tras recargar**: no se puede seleccionar en un `ComboBox`/`TableView` un objeto que
@@ -229,20 +234,31 @@ devuelve el directorio global.
   `java.awt.Desktop.open()` ni `Desktop.browse()` en la UI JavaFX: inicializan el puente
   AWT/GTK, pueden bloquear el hilo gráfico y dejar el lanzador congelado.
 
-## Cambios recientes (2026-12-13)
+## Cambios recientes (2026-12-17)
 
+- **Raíz única `.minecraft`**: perfiles, ajustes, cuentas, caché, backups, logs y datos de juego
+  viven juntos en `~/.minecraft`. `Settings.gameDirectory` y `CHULO_HOME` desaparecen como
+  configuración principal; se usa `CHULO_MINECRAFT` (o `--data-dir`).
+- **Perfiles en `launcher_profiles.json`** (formato legacy + bloque `chulo`): `ProfileStore`
+  conserva campos desconocidos y escribe de forma atómica; borrar un perfil guarda una copia en
+  `backup/profiles/`. `Instance*` pasó a `Profile*` y `mcVersion` a `versionId`.
+- **Lanzamiento sin aislamiento**: juego, librerías, assets y mods son globales; nativos en
+  `natives/<versión>/` y logs en `logs/chulo-launch-*.log`.
+- **Migración desde `.chulo`**: al arrancar con la ruta por defecto, copia datos y perfiles una
+  sola vez sin tocar `.chulo`; el marcador `legacy-migration.json` evita repetirla o resucitar
+  perfiles borrados.
 - El selector de «Ubicación de Java» usa un `FileChooser` para elegir el ejecutable `java`/`java.exe`.
 - `authlib-injector` se resuelve por la API oficial del proyecto (con respaldo en GitHub) y se
   verifica su SHA-256 antes de usarlo.
 - «Iniciar Sesión Automática» persiste en `settings.json`, restaura solo cuentas ya autenticadas
-  con `Instance.sessionActive = true` y cuyo proveedor coincide con el tipo de cuenta
+  con `Profile.sessionActive = true` y cuyo proveedor coincide con el tipo de cuenta
   seleccionado, y sincroniza el selector al cargar un perfil. Sin login previo, marcar la casilla
   no inicia sesión.
-- «Desconectar» persiste el perfil como desconectado en `instance.json` (`sessionActive = false`,
-  `accountRef = null`, `account = "Jugador"`). Antes solo cerraba la sesión en memoria y el
-  auto-login restauraba la cuenta al reiniciar o al volver a seleccionar el perfil. Los perfiles
-  antiguos sin `sessionActive` se leen como desconectados y su `instance.json` se reescribe al
-  cargarlo.
+- «Desconectar» persiste el perfil como desconectado en su entrada de `launcher_profiles.json`
+  (`sessionActive = false`, `accountRef = null`, `account = "Jugador"`). Antes solo cerraba la
+  sesión en memoria y el auto-login restauraba la cuenta al reiniciar o al volver a seleccionar
+  el perfil. Los perfiles antiguos sin `sessionActive` se leen como desconectados y su entrada se
+  reescribe al cargarlo.
 - El editor de perfil permite configurar la memoria RAM (mínima/máxima en MiB), aplicada como
   `-Xms`/`-Xmx`; por ejemplo, 4096 MiB = 4 GB.
 - «Abrir Carpeta Juego» usa el gestor de archivos predeterminado del sistema (`xdg-open`, `open`
@@ -279,7 +295,8 @@ Pendiente:
 3. **Prueba con Fabric/NeoForge/Quilt**: Forge 1.12.2 ya está cubierto; los demás loaders quedan
    delegados a los colaboradores.
 4. Exponer en el editor de perfil los argumentos de juego (hoy solo se editan los JVM y la RAM).
-5. Ajuste global editable del `.minecraft` desde la UI (hoy se lee de `settings.json`).
+5. La raíz de Minecraft se muestra en solo lectura en la UI; cambiarla requiere editar
+   `CHULO_MINECRAFT` o `--data-dir`.
 
 El reparto de tareas para colaboradores (alcance, archivos, restricciones y criterios de
 aceptación) está en `docs/DELEGACION.md`: T-01 Ely.by con 2FA, T-02 Premium Microsoft,

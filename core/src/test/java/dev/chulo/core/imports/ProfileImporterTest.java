@@ -3,7 +3,7 @@
 package dev.chulo.core.imports;
 
 import dev.chulo.core.config.ChuloPaths;
-import dev.chulo.core.instance.InstanceStore;
+import dev.chulo.core.profile.ProfileStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,44 +35,42 @@ class ProfileImporterTest {
 
         ChuloPaths paths = new ChuloPaths(temp.resolve("chulo"));
         paths.ensureDirectories();
-        InstanceStore store = new InstanceStore(paths);
+        ProfileStore store = new ProfileStore(paths);
         ProfileImporter importer = new ProfileImporter(paths, store);
         ImportReport report = importer.scan(work);
 
         assertEquals(2, report.profiles().size());
         ImportedProfile forge = report.profiles().get(0);
-        assertEquals("1.8.9 Forge", forge.instance().name);
-        assertEquals("1.8.9", forge.instance().mcVersion);
-        assertEquals("forge", forge.instance().loader.type);
-        assertEquals("11.15.1.2318", forge.instance().loader.version);
-        assertEquals(2048, forge.instance().memory.maxMiB);
-        assertEquals(512, forge.instance().memory.minMiB);
-        assertEquals(1280, forge.instance().resolution.width);
-        assertEquals("Jugador", forge.instance().account);
-        assertTrue(forge.instance().jvmArgs.contains("-XX:+UseG1GC"));
-        assertNotNull(forge.instance().java.path);
+        assertEquals("1.8.9 Forge", forge.profile().name);
+        assertEquals("1.8.9-forge1.8.9-11.15.1.2318-1.8.9", forge.profile().versionId);
+        assertEquals("forge", forge.profile().loader.type);
+        assertEquals("11.15.1.2318", forge.profile().loader.version);
+        assertEquals(2048, forge.profile().memory.maxMiB);
+        assertEquals(512, forge.profile().memory.minMiB);
+        assertEquals(1280, forge.profile().resolution.width);
+        assertEquals("Jugador", forge.profile().account);
+        assertTrue(forge.profile().jvmArgs.contains("-XX:+UseG1GC"));
+        assertNotNull(forge.profile().java.path);
         assertEquals(2, forge.mods().size());
         assertEquals(1, forge.mods().stream().filter(mod -> !mod.enabled()).count());
 
         ImportedProfile vanilla = report.profiles().get(1);
-        assertEquals("Vacío", vanilla.instance().name);
-        assertEquals("1.12.2", vanilla.instance().mcVersion);
-        assertEquals("vanilla", vanilla.instance().loader.type);
+        assertEquals("Vacío", vanilla.profile().name);
+        assertEquals("1.12.2", vanilla.profile().versionId);
+        assertEquals("vanilla", vanilla.profile().loader.type);
         assertEquals(2, vanilla.mods().size());
 
-        try (var stream = Files.list(paths.instancesDir())) {
-            assertEquals(0, stream.count());
-        }
+        assertTrue(store.list().isEmpty());
 
         ImportResult result = importer.apply(report, true);
         assertEquals(2, result.created());
         assertEquals(0, result.skipped());
         assertTrue(Files.isDirectory(result.backupDir()));
         assertEquals(2, store.list().size());
-        assertTrue(Files.isRegularFile(store.directory(forge.instance().id).resolve("mods/optifine.jar")));
-        assertTrue(Files.isRegularFile(store.directory(forge.instance().id).resolve("mods/jei.jar.mdoff")));
+        assertTrue(Files.isRegularFile(paths.modsDir().resolve("optifine.jar")));
+        assertTrue(Files.isRegularFile(paths.modsDir().resolve("jei.jar.mdoff")));
 
-        String json = Files.readString(store.file(forge.instance().id));
+        String json = Files.readString(paths.launcherProfilesFile());
         assertFalse(json.contains("clientToken"));
         assertFalse(json.contains("IPEstado"));
         assertFalse(json.contains("rememberMe"));
@@ -93,10 +91,10 @@ class ProfileImporterTest {
                 """;
         Files.write(work.resolve("launcher_profiles.json"), json.getBytes(StandardCharsets.ISO_8859_1));
         ProfileImporter importer = new ProfileImporter(new ChuloPaths(temp.resolve("chulo2")),
-                new InstanceStore(new ChuloPaths(temp.resolve("chulo2"))));
+                new ProfileStore(new ChuloPaths(temp.resolve("chulo2"))));
         ImportReport report = importer.scan(work);
         assertEquals(1, report.profiles().size());
-        assertEquals("Añejo", report.profiles().get(0).instance().name);
+        assertEquals("Añejo", report.profiles().get(0).profile().name);
     }
 
     @Test
@@ -109,7 +107,7 @@ class ProfileImporterTest {
                 """;
         Files.writeString(work.resolve("launcher_profiles.json"), json);
         ChuloPaths paths = new ChuloPaths(temp.resolve("chulo3"));
-        ProfileImporter importer = new ProfileImporter(paths, new InstanceStore(paths));
+        ProfileImporter importer = new ProfileImporter(paths, new ProfileStore(paths));
         ImportReport report = importer.scan(work);
         assertTrue(report.profiles().get(0).externalGameDir());
     }

@@ -2,9 +2,7 @@
 
 package dev.chulo.core.config;
 
-import java.nio.file.Path;
-
-/** Ajustes globales persistidos en {@code settings.json}. */
+/** Global settings persisted in {@code settings.json} inside the Minecraft root. */
 public final class Settings {
     public int formatVersion = 1;
     public String language = "es";
@@ -13,16 +11,10 @@ public final class Settings {
     public String javaPath;
     public boolean downloadJava = true;
     public String offlineUsername = "Jugador";
-    /** Directorio de juego global compartido; por defecto el .minecraft estándar. */
-    public String gameDirectory = defaultGameDirectory();
-    /** Mantiene la cuenta encadenada activa entre reinicios mientras esté marcada. */
+    /** Keeps the chained account active between restarts while checked. */
     public boolean autoLogin = false;
-    /** Último perfil seleccionado, para restaurarlo al arrancar. */
+    /** Last selected profile, restored on startup. */
     public String lastProfileId;
-
-    public static String defaultGameDirectory() {
-        return Path.of(System.getProperty("user.home"), ".minecraft").toString();
-    }
 
     public Settings copy() {
         Settings copy = new Settings();
@@ -33,7 +25,6 @@ public final class Settings {
         copy.javaPath = javaPath;
         copy.downloadJava = downloadJava;
         copy.offlineUsername = offlineUsername;
-        copy.gameDirectory = gameDirectory;
         copy.autoLogin = autoLogin;
         copy.lastProfileId = lastProfileId;
         return copy;
@@ -54,9 +45,6 @@ public final class Settings {
         }
         if (maxConcurrentDownloads > 16) {
             maxConcurrentDownloads = 16;
-        }
-        if (gameDirectory == null || gameDirectory.isBlank()) {
-            gameDirectory = defaultGameDirectory();
         }
     }
 }

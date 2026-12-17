@@ -2,12 +2,12 @@
 
 package dev.chulo.core.imports;
 
-import dev.chulo.core.instance.Instance;
+import dev.chulo.core.profile.Profile;
 
 import java.util.List;
 
-/** Perfil traducido a instancia, todavía sin escribir. */
-public record ImportedProfile(String key, Instance instance, String sourceGameDir,
+/** Imported legacy profile staged in memory, not written yet. */
+public record ImportedProfile(String key, Profile profile, String sourceGameDir,
                               boolean externalGameDir, boolean alreadyExists,
                               List<ImportedMod> mods) {
     public ImportedProfile {

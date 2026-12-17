@@ -5,7 +5,7 @@ package dev.chulo.core.auth;
 import java.time.Instant;
 
 /**
- * Cuenta persistente global. Se guarda en {@code ~/.chulo/accounts.json}.
+ * Cuenta persistente global. Se guarda en {@code <minecraft>/accounts.json}.
  * <p>
  * Nunca contiene contraseñas. Solo tokens y metadatos necesarios para
  * refrescar y lanzar el juego.

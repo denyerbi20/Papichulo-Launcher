@@ -23,7 +23,7 @@ public final class LauncherApp extends Application {
     @Override
     public void init() {
         try {
-            // Usar directorio de datos por defecto (~/.chulo)
+            // Use the default Minecraft root (~/.minecraft)
             this.chulo = Chulo.open();
         } catch (ChuloException e) {
             System.err.println("Error inicializando Chulo core: " + e.getMessage());

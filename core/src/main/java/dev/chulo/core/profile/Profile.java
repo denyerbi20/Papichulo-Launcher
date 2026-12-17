@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package dev.chulo.core.instance;
+package dev.chulo.core.profile;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Instancia aislada. Se serializa como {@code instance.json}; los campos públicos
- * forman el esquema estable de la versión 1.
+ * Launch profile persisted inside {@code launcher_profiles.json}. The legacy
+ * fields ({@code lastVersionId}, {@code javaArgs}, {@code javaDir},
+ * {@code resolution}) and the {@code chulo} block map to these fields.
  */
-public final class Instance {
+public final class Profile {
     public static final int CURRENT_FORMAT = 1;
 
     /**
-     * JVM arguments applied when an instance has no custom {@link #jvmArgs}.
+     * JVM arguments applied when a profile has no custom {@link #jvmArgs}.
      * Kept here so the UI can show the same defaults the launcher uses.
      */
     public static final List<String> DEFAULT_JVM_ARGS = List.of(
@@ -30,7 +31,7 @@ public final class Instance {
     public int formatVersion = CURRENT_FORMAT;
     public String id;
     public String name;
-    public String mcVersion;
+    public String versionId;
     public Loader loader = new Loader();
     public JavaSettings java = new JavaSettings();
     public MemorySettings memory = new MemorySettings();
@@ -50,13 +51,12 @@ public final class Instance {
     public String createdAt;
     public String lastPlayed;
     /**
-     * Marcador transitorio (no se serializa) para que {@link InstanceStore}
-     * reescriba los {@code instance.json} antiguos cuyo {@code accountRef} se
-     * descartó al leerlos como perfil desconectado.
+     * Transient marker used by {@link ProfileStore} to rewrite legacy entries
+     * whose {@code accountRef} was dropped while reading them as disconnected.
      */
     public transient boolean migrated;
 
-    public Instance() {
+    public Profile() {
     }
 
     public void normalize() {
@@ -83,8 +83,8 @@ public final class Instance {
         }
         // A profile that is not authenticated must not keep a chained account:
         // otherwise auto-login would restore an account the user disconnected.
-        // Legacy instance.json files have no sessionActive field (false); when
-        // they still carry an accountRef it is treated as a disconnected profile.
+        // Legacy entries have no sessionActive field (false); when they still
+        // carry an accountRef it is treated as a disconnected profile.
         if (!sessionActive || (accountRef != null && !accountRef.isValid())) {
             if (accountRef != null) {
                 account = "Jugador";

@@ -1,6 +1,6 @@
 # Decisiones de arquitectura
 
-> Actualizado el 2026-12-13. Este documento recoge las decisiones vigentes del proyecto. Los
+> Actualizado el 2026-12-17. Este documento recoge las decisiones vigentes del proyecto. Los
 > análisis históricos del launcher original se retiraron del repositorio.
 
 ## 1. Decisiones
@@ -12,6 +12,7 @@
 | D-03 | **Offline + Ely.by**; Premium Microsoft pendiente | `AuthProvider` en `core`; cuentas en `accounts.json` |
 | D-04 | **Java 25 + Gradle (Kotlin DSL) + JavaFX**, módulos `core`/`ui`/`cli` | Reescritura limpia, sin reutilizar bytecode ajeno |
 | D-05 | **Carpeta de juego preparada al arrancar**: `.minecraft` + `launcher_profiles.json` mínimo | El usuario puede instalar un loader en una carpeta vacía; nunca se sobrescribe el archivo existente |
+| D-06 | **Raíz única `.minecraft`** con perfiles en `launcher_profiles.json` | Sin carpetas aisladas por perfil; se preservan campos desconocidos y se migra `.chulo` copiando sin borrar el original |
 
 Nota sobre la licencia: se usa el identificador SPDX `GPL-3.0-or-later`, que permite adoptar
 versiones futuras de la GPL. El texto de `LICENSE` es el de la GPL-3.0 canónica.
@@ -40,8 +41,9 @@ dev.chulo.core
 ├── assets      índice, objects por SHA-1, virtual para versiones antiguas
 ├── java        detección y provisión de runtimes
 ├── launch      construcción de JVM args, game args y classpath; ProcessBuilder
-├── instance    modelo de perfil, almacén en disco, importación
+├── profile     modelo de perfil, almacén en launcher_profiles.json
 ├── imports     importación de perfiles de otros launchers
+├── migrate     migración única desde el antiguo ~/.chulo
 ├── config      settings.json, rutas de datos
 └── util        hashes, descargas, reintentos, errores
 ```
@@ -77,21 +79,40 @@ public interface AuthProvider {
 ## 6. Almacenamiento
 
 ```
-~/.chulo/
+~/.minecraft/
+├── launcher_profiles.json
 ├── settings.json
 ├── accounts.json
+├── versions/
+├── libraries/
+├── assets/
+├── mods/
+├── natives/<versión>/
 ├── cache/{java,manifests}/
-├── instances/<slug>/instance.json
 ├── backup/
 └── logs/
 ```
 
-El juego, las librerías, los assets y los mods viven en un único `.minecraft` global
-(`Settings.gameDirectory`, por defecto `~/.minecraft`). Los perfiles solo guardan la configuración
-de lanzamiento.
+Todo (perfiles, ajustes, cuentas, caché, backups, logs y datos de juego) vive bajo una única
+raíz de Minecraft, por defecto `~/.minecraft`, aislable con `CHULO_MINECRAFT` (`CHULO_HOME` se
+acepta como alias depreciado) o `--data-dir`.
 
-- Rutas configurables; en Linux se respeta `XDG_DATA_HOME` si el usuario lo pide.
-- `instance.json` con `formatVersion`, validado al cargar y migrable.
+- Los perfiles se guardan en `launcher_profiles.json` (formato legacy + bloque `chulo`),
+  conservando `settings`, `version`, `selectedProfile`, perfiles y campos desconocidos.
+- Mapeo legacy: `lastVersionId` es el ID exacto de versión lanzable, `javaArgs` contiene
+  `-Xms`/`-Xmx` y los argumentos JVM, `javaDir` la ruta de Java y `resolution` el tamaño de
+  ventana; `chulo` agrupa `formatVersion`, `loader`, `account`, `accountRef`, `sessionActive` y
+  `gameArgs`. Nunca se guardan tokens en `launcher_profiles.json`.
+- Los IDs de perfil son claves del JSON: se admiten claves legacy con espacios o acentos y se
+  rechazan separadores de ruta y caracteres de control.
+- Los nativos se extraen en `natives/<versión>/`, los logs de lanzamiento en
+  `logs/chulo-launch-*.log` y los mods en `mods/`. Los perfiles son configuraciones de
+  lanzamiento; no tienen datos de juego aislados.
+- Borrar un perfil mueve una copia de `launcher_profiles.json` a
+  `backup/profiles/<timestamp>-<id>/` y nunca toca los datos de juego globales.
+- Migración desde `.chulo`: una sola vez, copiando archivos y perfiles sin sobrescribir el
+  destino; `.chulo` permanece intacto como respaldo y `legacy-migration.json` garantiza la
+  idempotencia.
 - Escritura atómica (fichero temporal + `ATOMIC_MOVE`) y copia previa en operaciones destructivas.
 
 ## 7. Concurrencia y errores
@@ -119,7 +140,7 @@ de lanzamiento.
 | Cuentas de marca con contraseña | Se sustituyen por offline, Ely.by y Microsoft |
 | Servicios de skins y galerías web de terceros | Dependencia externa y de marca |
 | Manifiestos de loaders por HTTP privado | Sin garantía de integridad |
-| Formatos antiguos como formato activo | Se sustituyen por `instance.json`; solo se leen para migrar |
+| Formatos antiguos como formato activo | Se sustituyen por `launcher_profiles.json`; los perfiles legacy solo se leen para importar o migrar |
 
 ## 10. Riesgos y mitigaciones
 

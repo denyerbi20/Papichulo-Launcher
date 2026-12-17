@@ -9,6 +9,11 @@ proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
 
 ### Añadido
 
+- **Raíz única `.minecraft`**: perfiles, ajustes, cuentas, caché, backups, logs y datos de juego
+  viven en `~/.minecraft` (aislable con `CHULO_MINECRAFT` o `--data-dir`). Los perfiles se
+  guardan en `launcher_profiles.json` (formato legacy + bloque `chulo`), conservando campos
+  desconocidos. Los datos del antiguo `~/.chulo` se migran una sola vez copiándolos sin borrar el
+  original; `legacy-migration.json` garantiza la idempotencia.
 - Distribución en un **único JAR ejecutable** (`./gradlew :ui:bundleLauncherJar`): fusiona la UI,
   el núcleo, Gson, SLF4J y los jars de JavaFX (con sus librerías nativas, que JavaFX extrae del
   classpath) en `Papichulo-Launcher.jar`, copiado a `MiLauncher/`. Como `Main` no extiende
@@ -37,7 +42,8 @@ proyecto sigue [Versionado Semántico](https://semver.org/lang/es/).
   último perfil también se recuerda. Solo se restauran cuentas con las que el usuario ya inició
   sesión (offline, Ely.by o Premium) y que siguen guardadas en `accounts.json`; un perfil que
   nunca inició sesión muestra el formulario de login.
-- El botón «Desconectar» ahora persiste el estado del perfil en `instance.json`: elimina
+- El botón «Desconectar» ahora persiste el estado del perfil en su entrada de
+  `launcher_profiles.json`: elimina
   `accountRef`, marca `sessionActive` como `false` y deja el usuario en «Jugador». Antes solo
   cerraba la sesión en memoria, por lo que el auto-login restauraba la cuenta al reiniciar o al
   volver a seleccionar el perfil aunque el usuario se hubiera desconectado. Los perfiles

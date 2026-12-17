@@ -48,12 +48,12 @@ public final class JavaService {
 
     /**
      * Elige Java para una versión. Si {@code explicitPath} no está vacío, se usa ese ejecutable
-     * (por ejemplo el Java configurado en una instancia); si no, se aplica la configuración global.
+     * (por ejemplo el Java configurado en un perfil); si no, se aplica la configuración global.
      */
     public JavaRuntime ensure(VersionDetails version, String explicitPath, ProgressListener listener) {
         JavaVersionInfo info = version.javaVersionOrDefault();
         if (explicitPath != null && !explicitPath.isBlank()) {
-            return ensurePath(explicitPath, info.majorVersion(), listener, "de la instancia");
+            return ensurePath(explicitPath, info.majorVersion(), listener, "del perfil");
         }
         return ensure(info.majorVersion(), info.component(), listener);
     }

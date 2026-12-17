@@ -14,7 +14,7 @@ lanzamiento, cuentas, versiones, mods y la ejecución del juego.
 ```bash
 ./gradlew build
 ./gradlew :ui:installDist
-export CHULO_HOME=/tmp/chulo-datos      # opcional, aísla los datos
+export CHULO_MINECRAFT=/tmp/chulo-datos  # opcional, aísla los datos
 ./ui/build/install/chulo-launcher/bin/chulo-launcher
 ```
 
@@ -38,10 +38,10 @@ En Windows el lanzador es `ui\build\install\chulo-launcher\bin\chulo-launcher.ba
    si el perfil no tiene cuenta registrada, se muestra el formulario de login. El último perfil
    también se recuerda (`lastProfileId`) y se restaura tras reiniciar.
    El botón **Desconectar** no solo cierra la sesión: persiste el perfil como desconectado en
-   `instance.json` (borra `accountRef`, marca `sessionActive` como `false` y deja el usuario en
-   «Jugador»). Un perfil desconectado no se restaura automáticamente ni al reiniciar; hay que
-   pulsar «Conectar» de nuevo. Los perfiles creados por versiones anteriores (sin el campo
-   `sessionActive`) se leen como desconectados y su `instance.json` se reescribe al cargarlo.
+   `launcher_profiles.json` (borra `accountRef`, marca `sessionActive` como `false` y deja el
+   usuario en «Jugador»). Un perfil desconectado no se restaura automáticamente ni al reiniciar;
+   hay que pulsar «Conectar» de nuevo. Los perfiles creados por versiones anteriores (sin el campo
+   `sessionActive`) se leen como desconectados y su entrada se reescribe al cargarlo.
 4. **Jugar.** Con un perfil seleccionado, el botón de juego resuelve la versión, descarga lo
    que falte, muestra el progreso en la pestaña «Consola» y lanza el juego.
 
@@ -54,9 +54,9 @@ En Windows el lanzador es `ui\build\install\chulo-launcher\bin\chulo-launcher.ba
   «Ubicación de Java» abre un `FileChooser` con filtros `java` / `java.exe`, permitiendo
   seleccionar directamente el ejecutable (por ejemplo `/usr/lib/jvm/java-25-openjdk-amd64/bin/java`).
 - **Versiones**: manifiesto real de Mojang y versiones locales detectadas en
-  `<gameDirectory>/versions`. El selector de versión es editable para escribir un ID manual
+  `<.minecraft>/versions`. El selector de versión es editable para escribir un ID manual
   (por ejemplo, una versión de Forge o Fabric instalada a mano).
-- **Mods**: añadir, activar, desactivar y borrar `.jar` en `<gameDirectory>/mods` (global).
+- **Mods**: añadir, activar, desactivar y borrar `.jar` en `<.minecraft>/mods` (global).
 - **Mi Personaje**: información de la cuenta y del personaje.
 
 ## Panel lateral
@@ -76,17 +76,19 @@ En Windows el lanzador es `ui\build\install\chulo-launcher\bin\chulo-launcher.ba
 
 ## Datos y límites
 
-- El directorio de datos es `CHULO_HOME` (por defecto `~/.chulo`).
-- El juego, las librerías, los assets y los mods viven en el `.minecraft` global configurado en
-  `settings.json` (por defecto `~/.minecraft`).
+- Todo vive en una única raíz de Minecraft (por defecto `~/.minecraft`), aislable con
+  `CHULO_MINECRAFT`.
+- Los perfiles se guardan en `launcher_profiles.json`; el juego, las librerías, los assets, los
+  mods y los nativos comparten esa misma raíz.
 - Los loaders y los mods se instalan manualmente; el launcher solo los lanza.
-- Al arrancar, el launcher prepara la carpeta de juego: crea `.minecraft/` y un
+- Al arrancar, el launcher prepara la carpeta de juego: crea la raíz y un
   `launcher_profiles.json` mínimo si faltan. Por eso se puede ejecutar el instalador de
   Forge/Fabric/NeoForge/Quilt sobre una carpeta vacía o recién borrada, sin instalar antes la
   versión vanilla. El archivo nunca se sobrescribe si ya existe; la pestaña Consola avisa cuando
   se acaba de crear.
-- Ajustar el `.minecraft` global desde la interfaz sigue pendiente; hoy se edita en
-  `settings.json`.
+- Si existe el antiguo `~/.chulo`, al arrancar se copian sus datos a `~/.minecraft` una sola vez
+  y la carpeta original se conserva como respaldo. La Consola avisa de la migración.
+- La raíz de Minecraft se muestra en modo lectura; no se edita desde la interfaz.
 - En el editor de perfil, cada perfil tiene campos mínimo/máximo de memoria RAM (MiB) que se
   aplican con `-Xms`/`-Xmx` al juego: por defecto 512–2048 MiB, pero pueden configurarse
   individualmente (ejemplo: 4096 MiB = 4 GB).

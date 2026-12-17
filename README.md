@@ -47,19 +47,21 @@ java -jar ../MiLauncher/Papichulo-Launcher.jar
 Para aislar los datos durante las pruebas:
 
 ```bash
-export CHULO_HOME=/tmp/chulo-datos
+export CHULO_MINECRAFT=/tmp/chulo-datos
 ./ui/build/install/chulo-launcher/bin/chulo-launcher
 ```
 
 ## Dónde se guardan los datos
 
-- **`CHULO_HOME`** (por defecto `~/.chulo`): perfiles (`instances/`), cuentas
-  (`accounts.json`), ajustes (`settings.json`), caché y logs.
-- **`.minecraft` global** (`Settings.gameDirectory`, por defecto `~/.minecraft`):
-  `versions/`, `libraries/`, `assets/` y `mods/`.
+Todo vive en una única raíz de Minecraft (por defecto `~/.minecraft`), que se puede aislar con
+`CHULO_MINECRAFT` o `--data-dir RUTA`:
 
-Los perfiles son configuraciones de lanzamiento; el juego y sus dependencias viven en el
-`.minecraft` global.
+- `launcher_profiles.json`: perfiles de lanzamiento (formato legacy + bloque `chulo`).
+- `settings.json`, `accounts.json`, `cache/`, `backup/` y `logs/`.
+- `versions/`, `libraries/`, `assets/`, `mods/` y `natives/`: datos del juego compartidos.
+
+Al arrancar con la ruta por defecto, si existe el antiguo `~/.chulo`, sus datos se copian una
+sola vez a `~/.minecraft`; la carpeta original se conserva intacta como respaldo.
 
 ## Estructura del repositorio
 

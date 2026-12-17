@@ -12,7 +12,7 @@ public final class Slugs {
 
     public static String slug(String text) {
         if (text == null) {
-            return "instancia";
+            return "perfil";
         }
         String normalized = Normalizer.normalize(text, Normalizer.Form.NFD)
                 .replaceAll("\\p{M}+", "")
@@ -20,7 +20,7 @@ public final class Slugs {
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-+)|(-+$)", "");
         if (normalized.isBlank()) {
-            normalized = "instancia";
+            normalized = "perfil";
         }
         if (normalized.length() > 40) {
             normalized = normalized.substring(0, 40).replaceAll("-+$", "");

@@ -50,6 +50,7 @@ class FirstRunTest {
     void keepsAnExistingLauncherProfilesUntouched() throws IOException {
         ChuloPaths paths = isolatedPaths();
         Path profiles = paths.launcherProfilesFile();
+        Files.createDirectories(profiles.getParent());
         String custom = "{\"profiles\":{\"mio\":{}},\"version\":3}";
         Files.writeString(profiles, custom);
 
@@ -63,13 +64,7 @@ class FirstRunTest {
      * Points the launcher at a temporary game directory so the test never
      * touches the real {@code ~/.minecraft}.
      */
-    private ChuloPaths isolatedPaths() throws IOException {
-        ChuloPaths paths = new ChuloPaths(temp.resolve("chulo-home"));
-        paths.setGameDirectory(temp.resolve("minecraft"));
-        paths.ensureDirectories();
-        Settings settings = new Settings();
-        settings.gameDirectory = paths.gameDirectory().toString();
-        new SettingsStore(paths).save(settings);
-        return paths;
+    private ChuloPaths isolatedPaths() {
+        return new ChuloPaths(temp.resolve("minecraft"));
     }
 }

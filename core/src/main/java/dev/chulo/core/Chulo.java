@@ -13,8 +13,9 @@ import dev.chulo.core.config.Settings;
 import dev.chulo.core.config.SettingsStore;
 import dev.chulo.core.imports.ProfileImporter;
 import dev.chulo.core.install.InstallService;
-import dev.chulo.core.instance.InstanceService;
-import dev.chulo.core.instance.InstanceStore;
+import dev.chulo.core.migrate.LegacyMigration;
+import dev.chulo.core.profile.ProfileService;
+import dev.chulo.core.profile.ProfileStore;
 import dev.chulo.core.java.JavaService;
 import dev.chulo.core.util.Downloader;
 import dev.chulo.core.version.VersionService;
@@ -34,27 +35,27 @@ public final class Chulo implements AutoCloseable {
     private final AssetService assets;
     private final JavaService javaService;
     private final InstallService installer;
-    private final InstanceStore instanceStore;
+    private final ProfileStore profileStore;
     private final AccountStore accountStore;
     private final AuthService authService;
     private final AuthlibInjector authlibInjector;
-    private final InstanceService instanceService;
+    private final ProfileService profileService;
     private final ProfileImporter importer;
+    private final LegacyMigration.Report legacyMigration;
     private final boolean createdLauncherProfiles;
 
     private Chulo(ChuloPaths paths) throws IOException {
         this.paths = paths;
+        paths.ensureDirectories();
+        this.legacyMigration = LegacyMigration.migrate(paths);
         this.settingsStore = new SettingsStore(paths);
         this.settings = settingsStore.load();
-        // Apply the configured global game directory before creating services.
-        paths.setGameDirectory(java.nio.file.Path.of(settings.gameDirectory));
-        paths.ensureDirectories();
         this.downloader = new Downloader(USER_AGENT, 3);
         this.versions = new VersionService(paths, downloader);
         this.assets = new AssetService(paths, downloader, settings);
         this.javaService = new JavaService(paths, downloader, settings);
         this.installer = new InstallService(paths, versions, assets, downloader, settings);
-        this.instanceStore = new InstanceStore(paths);
+        this.profileStore = new ProfileStore(paths);
         this.accountStore = new AccountStore(paths);
         this.authService = new AuthService(accountStore);
         // Registrar proveedor offline por defecto
@@ -62,9 +63,9 @@ public final class Chulo implements AutoCloseable {
         // Registrar proveedor Ely.by (Yggdrasil)
         this.authService.register(new ElyAuthProvider(downloader));
         this.authlibInjector = new AuthlibInjector(paths, downloader);
-        this.instanceService = new InstanceService(paths, instanceStore, installer, javaService,
+        this.profileService = new ProfileService(paths, profileStore, installer, javaService,
                 assets, settings, authService, accountStore, authlibInjector, VERSION);
-        this.importer = new ProfileImporter(paths, instanceStore);
+        this.importer = new ProfileImporter(paths, profileStore);
         // Prepare the shared game directory on first run: the loaders' installers
         // refuse to run without launcher_profiles.json, and the user may want to
         // install Forge/Fabric before any vanilla version exists.
@@ -79,7 +80,7 @@ public final class Chulo implements AutoCloseable {
         try {
             return new Chulo(paths);
         } catch (IOException e) {
-            throw new ChuloException("No se pudo preparar " + paths.home() + ": " + e.getMessage(), e);
+            throw new ChuloException("No se pudo preparar " + paths.root() + ": " + e.getMessage(), e);
         }
     }
 
@@ -115,16 +116,21 @@ public final class Chulo implements AutoCloseable {
         return installer;
     }
 
-    public InstanceStore instanceStore() {
-        return instanceStore;
+    public ProfileStore profileStore() {
+        return profileStore;
     }
 
-    public InstanceService instances() {
-        return instanceService;
+    public ProfileService profiles() {
+        return profileService;
     }
 
     public ProfileImporter importer() {
         return importer;
+    }
+
+    /** Report of the one-shot legacy {@code .chulo} migration, if any. */
+    public LegacyMigration.Report legacyMigration() {
+        return legacyMigration;
     }
 
     /**

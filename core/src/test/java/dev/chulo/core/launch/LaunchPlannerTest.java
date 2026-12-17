@@ -9,7 +9,7 @@ import dev.chulo.core.auth.OfflineAuthProvider;
 import dev.chulo.core.auth.Session;
 import dev.chulo.core.install.InstalledVersion;
 import dev.chulo.core.install.ResolvedLibrary;
-import dev.chulo.core.instance.Instance;
+import dev.chulo.core.profile.Profile;
 import dev.chulo.core.java.JavaRuntime;
 import dev.chulo.core.version.DownloadInfo;
 import dev.chulo.core.version.Library;
@@ -42,7 +42,7 @@ class LaunchPlannerTest {
                 library("org.example:lib:1.0", "org/example/lib/1.0/lib-1.0.jar", false),
                 library("org.lwjgl:lwjgl:2.9.4:natives-linux",
                         "org/lwjgl/lwjgl/2.9.4/lwjgl-2.9.4-natives-linux.jar", true)));
-        Instance instance = instance("1.8.9", 1024, 2048, new Instance.Resolution(1280, 720));
+        Profile instance = instance("1.8.9", 1024, 2048, new Profile.Resolution(1280, 720));
         instance.jvmArgs = List.of("-XX:+UseG1GC");
         instance.gameArgs = List.of("--fullscreen");
 
@@ -81,14 +81,14 @@ class LaunchPlannerTest {
     void emptyJvmArgsFallBackToDefaults() throws IOException {
         VersionDetails details = details("1.21.4");
         InstalledVersion installed = installed(details, "1.21.4", List.of());
-        Instance instance = instance("1.21.4", 512, 2048, null);
+        Profile instance = instance("1.21.4", 512, 2048, null);
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
                 new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
                 temp.resolve("game"), temp.resolve("assets"), temp.resolve("natives"), "test");
 
-        assertTrue(plan.command().containsAll(Instance.DEFAULT_JVM_ARGS));
+        assertTrue(plan.command().containsAll(Profile.DEFAULT_JVM_ARGS));
     }
 
     @Test
@@ -102,7 +102,7 @@ class LaunchPlannerTest {
         installed = new InstalledVersion(installed.details(), installed.versionDir(), installed.clientJar(),
                 installed.libraries(), installed.librariesRoot(), installed.assetsRoot(),
                 installed.assetIndex(), logging);
-        Instance instance = instance("1.21.4", 512, 4096, new Instance.Resolution(1920, 1080));
+        Profile instance = instance("1.21.4", 512, 4096, new Profile.Resolution(1920, 1080));
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
@@ -129,7 +129,7 @@ class LaunchPlannerTest {
     void modernVersionWithoutResolutionOmitsWidthAndHeight() throws IOException {
         VersionDetails details = details("1.21.4");
         InstalledVersion installed = installed(details, "1.21.4", List.of());
-        Instance instance = instance("1.21.4", 512, 2048, null);
+        Profile instance = instance("1.21.4", 512, 2048, null);
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
                 new JavaRuntime(JAVA_EXE, 21, "21.0.5", "Temurin", false),
@@ -144,7 +144,7 @@ class LaunchPlannerTest {
     void sessionUserTypeAndXuidReachGameArguments() throws IOException {
         VersionDetails details = details("1.21.4");
         InstalledVersion installed = installed(details, "1.21.4", List.of());
-        Instance instance = instance("1.21.4", 512, 2048, null);
+        Profile instance = instance("1.21.4", 512, 2048, null);
         Session ely = new Session("Steve", "uuid-1", "access-1", "elyby", "mojang", "123456789");
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance, ely,
@@ -163,7 +163,7 @@ class LaunchPlannerTest {
     void extraJvmArgumentsAreInjected() throws IOException {
         VersionDetails details = details("1.21.4");
         InstalledVersion installed = installed(details, "1.21.4", List.of());
-        Instance instance = instance("1.21.4", 512, 2048, null);
+        Profile instance = instance("1.21.4", 512, 2048, null);
 
         LaunchPlan plan = LaunchPlanner.plan(installed, instance,
                 new OfflineAuthProvider().login(new LoginRequest("Alex")),
@@ -195,13 +195,13 @@ class LaunchPlannerTest {
         return new ResolvedLibrary(library, info, nativeJar, null);
     }
 
-    private static Instance instance(String mcVersion, int min, int max,
-                                     Instance.Resolution resolution) {
-        Instance instance = new Instance();
+    private static Profile instance(String versionId, int min, int max,
+                                     Profile.Resolution resolution) {
+        Profile instance = new Profile();
         instance.id = "prueba-12345678";
         instance.name = "Prueba";
-        instance.mcVersion = mcVersion;
-        instance.memory = new Instance.MemorySettings(min, max);
+        instance.versionId = versionId;
+        instance.memory = new Profile.MemorySettings(min, max);
         instance.resolution = resolution;
         return instance;
     }

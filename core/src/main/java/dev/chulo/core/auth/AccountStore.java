@@ -21,7 +21,7 @@ import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
- * Almacén de cuentas persistentes en {@code ~/.chulo/accounts.json}.
+ * Almacén de cuentas persistentes en {@code <minecraft>/accounts.json}.
  * <p>
  * El archivo tiene permisos 0600 (solo lectura/escritura del propietario).
  * Nunca se guardan contraseñas, solo tokens y metadatos.

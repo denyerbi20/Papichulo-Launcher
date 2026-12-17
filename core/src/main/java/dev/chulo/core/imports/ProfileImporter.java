@@ -6,9 +6,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.chulo.core.config.ChuloPaths;
-import dev.chulo.core.instance.Instance;
-import dev.chulo.core.instance.InstanceException;
-import dev.chulo.core.instance.InstanceStore;
+import dev.chulo.core.profile.Profile;
+import dev.chulo.core.profile.ProfileException;
+import dev.chulo.core.profile.ProfileStore;
 import dev.chulo.core.util.Slugs;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -49,9 +49,9 @@ public final class ProfileImporter {
     private static final Pattern MEMORY = Pattern.compile("^-Xm([xs])(\\d+)([kKmMgGtT]?)$");
 
     private final ChuloPaths paths;
-    private final InstanceStore store;
+    private final ProfileStore store;
 
-    public ProfileImporter(ChuloPaths paths, InstanceStore store) {
+    public ProfileImporter(ChuloPaths paths, ProfileStore store) {
         this.paths = paths;
         this.store = store;
     }
@@ -100,20 +100,20 @@ public final class ProfileImporter {
                 if (profile == null) {
                     continue;
                 }
-                Instance instance = profile.instance();
-                boolean exists = store.exists(instance.id);
+                Profile candidate = profile.profile();
+                boolean exists = store.exists(candidate.id);
                 if (!exists) {
                     int counter = 2;
-                    while (usedIds.contains(instance.id) || store.exists(instance.id)) {
-                        instance.id = Slugs.stableId(profile.instance().name,
-                                profile.instance().name, profile.instance().mcVersion) + "-" + counter;
+                    while (usedIds.contains(candidate.id) || store.exists(candidate.id)) {
+                        candidate.id = Slugs.stableId(profile.profile().name,
+                                profile.profile().name, profile.profile().versionId) + "-" + counter;
                         counter++;
                     }
-                    usedIds.add(instance.id);
+                    usedIds.add(candidate.id);
                 } else {
-                    usedIds.add(instance.id);
+                    usedIds.add(candidate.id);
                 }
-                profiles.add(new ImportedProfile(profile.key(), instance, profile.sourceGameDir(),
+                profiles.add(new ImportedProfile(profile.key(), candidate, profile.sourceGameDir(),
                         profile.externalGameDir(), exists, profile.mods()));
             } catch (RuntimeException e) {
                 warnings.add("Perfil '" + key + "' omitido: " + e.getMessage());
@@ -140,20 +140,20 @@ public final class ProfileImporter {
         int skipped = 0;
         int modsCopied = 0;
         for (ImportedProfile profile : report.profiles()) {
-            if (store.exists(profile.instance().id)) {
+            if (store.exists(profile.profile().id)) {
                 skipped++;
                 continue;
             }
             try {
-                store.save(profile.instance());
+                store.save(profile.profile());
                 created++;
-            } catch (InstanceException e) {
-                warnings.add("No se pudo crear '" + profile.instance().name + "': " + e.getMessage());
+            } catch (ProfileException e) {
+                warnings.add("No se pudo crear '" + profile.profile().name + "': " + e.getMessage());
                 skipped++;
                 continue;
             }
             if (copyMods && !profile.mods().isEmpty()) {
-                Path modsDir = store.directory(profile.instance().id).resolve("mods");
+                Path modsDir = paths.modsDir();
                 for (ImportedMod mod : profile.mods()) {
                     if (mod.source() == null) {
                         continue;
@@ -190,8 +190,10 @@ public final class ProfileImporter {
             warnings.add("Perfil '" + name + "' omitido: sin lastVersionId");
             return null;
         }
-        String mcVersion = normalizeMcVersion(lastVersionId);
-        if (mcVersion == null) {
+        // Keep the exact launchable version id (for example
+        // "1.12.2-forge-14.23.5.2859"); never normalize to the base version.
+        String versionId = lastVersionId.trim();
+        if (versionId.isEmpty()) {
             warnings.add("Perfil '" + name + "' omitido: versión no reconocida '" + lastVersionId + "'");
             return null;
         }
@@ -199,17 +201,17 @@ public final class ProfileImporter {
         String forgeId = string(profile, "forgeLastVersionId");
         boolean useForge = booleanValue(profile, "useForge");
         boolean forge = useForge || (forgeId != null && !forgeId.isBlank());
-        Instance.Loader loader = forge
-                ? new Instance.Loader("forge", loaderVersion(forgeId, mcVersion))
-                : new Instance.Loader("vanilla", null);
+        Profile.Loader loader = forge
+                ? new Profile.Loader("forge", loaderVersion(forgeId, versionId))
+                : new Profile.Loader("vanilla", null);
 
         String gameDir = string(profile, "gameDir");
         boolean external = gameDir != null && !gameDir.isBlank() && !isInside(workDir, gameDir);
 
         List<String> jvmArgs = new ArrayList<>();
-        Instance.MemorySettings memory = parseMemory(string(profile, "javaArgs"), jvmArgs);
+        Profile.MemorySettings memory = parseMemory(string(profile, "javaArgs"), jvmArgs);
 
-        Instance.JavaSettings java = new Instance.JavaSettings();
+        Profile.JavaSettings java = new Profile.JavaSettings();
         String javaDir = string(profile, "javaDir");
         if (javaDir != null && !javaDir.isBlank()) {
             if (Files.isRegularFile(Path.of(javaDir))) {
@@ -219,13 +221,13 @@ public final class ProfileImporter {
             }
         }
 
-        Instance.Resolution resolution = null;
+        Profile.Resolution resolution = null;
         if (profile.has("resolution") && profile.get("resolution").isJsonObject()) {
             JsonObject value = profile.getAsJsonObject("resolution");
             int width = intValue(value, "width");
             int height = intValue(value, "height");
             if (width > 0 && height > 0) {
-                resolution = new Instance.Resolution(width, height);
+                resolution = new Profile.Resolution(width, height);
             }
         }
 
@@ -237,28 +239,28 @@ public final class ProfileImporter {
             }
         }
 
-        Instance instance = new Instance();
-        instance.id = Slugs.stableId(name, name, gameDir == null ? "" : gameDir, lastVersionId);
-        instance.name = name;
-        instance.mcVersion = mcVersion;
-        instance.loader = loader;
-        instance.java = java;
-        instance.memory = memory;
-        instance.jvmArgs = jvmArgs;
-        instance.resolution = resolution;
-        instance.account = account;
-        instance.createdAt = Instant.now().toString();
-        InstanceStore.validate(instance);
+        Profile converted = new Profile();
+        converted.id = Slugs.stableId(name, name, gameDir == null ? "" : gameDir, lastVersionId);
+        converted.name = name;
+        converted.versionId = versionId;
+        converted.loader = loader;
+        converted.java = java;
+        converted.memory = memory;
+        converted.jvmArgs = jvmArgs;
+        converted.resolution = resolution;
+        converted.account = account;
+        converted.createdAt = Instant.now().toString();
+        ProfileStore.validate(converted);
 
-        List<ImportedMod> mods = collectMods(workDir, mcVersion, lastVersionId);
-        return new ImportedProfile(key, instance, gameDir, external, false, mods);
+        List<ImportedMod> mods = collectMods(workDir, normalizeMcVersion(lastVersionId), lastVersionId);
+        return new ImportedProfile(key, converted, gameDir, external, false, mods);
     }
 
-    private static Instance.MemorySettings parseMemory(String javaArgs, List<String> remaining) {
+    private static Profile.MemorySettings parseMemory(String javaArgs, List<String> remaining) {
         int min = 512;
         int max = 2048;
         if (javaArgs == null || javaArgs.isBlank()) {
-            return new Instance.MemorySettings(min, max);
+            return new Profile.MemorySettings(min, max);
         }
         for (String token : javaArgs.trim().split("\\s+")) {
             Matcher matcher = MEMORY.matcher(token);
@@ -279,7 +281,7 @@ public final class ProfileImporter {
         if (min > max) {
             min = Math.max(0, max);
         }
-        return new Instance.MemorySettings(min, max);
+        return new Profile.MemorySettings(min, max);
     }
 
     private static int toMiB(String number, String unit) {
@@ -298,13 +300,13 @@ public final class ProfileImporter {
         }
     }
 
-    private static List<ImportedMod> collectMods(Path workDir, String mcVersion, String lastVersionId) {
+    private static List<ImportedMod> collectMods(Path workDir, String versionId, String lastVersionId) {
         List<ImportedMod> mods = new ArrayList<>();
         Path root = workDir.resolve("mods");
         scanModDirectory(root, "", mods);
         Set<String> scannedParents = new HashSet<>();
         scannedParents.add("");
-        for (String parent : List.of(mcVersion, lastVersionId)) {
+        for (String parent : List.of(versionId, lastVersionId)) {
             if (parent == null || parent.isBlank() || !scannedParents.add(parent)) {
                 continue;
             }
@@ -339,7 +341,7 @@ public final class ProfileImporter {
         return matcher.find() ? matcher.group(1) : null;
     }
 
-    private static String loaderVersion(String forgeId, String mcVersion) {
+    private static String loaderVersion(String forgeId, String versionId) {
         if (forgeId == null || forgeId.isBlank()) {
             return null;
         }
@@ -352,7 +354,7 @@ public final class ProfileImporter {
         while (any.find()) {
             last = any.group(1);
         }
-        return last == null || last.equals(mcVersion) ? null : last;
+        return last == null || last.equals(versionId) ? null : last;
     }
 
     private static boolean isInside(Path root, String candidate) {

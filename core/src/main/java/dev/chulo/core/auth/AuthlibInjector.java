@@ -27,7 +27,7 @@ import java.security.NoSuchAlgorithmException;
  * validando la sesión en servidores online.
  * </p>
  * <p>
- * El JAR se descarga a {@code ~/.chulo/cache/authlib-injector.jar} y se añade
+ * El JAR se descarga a {@code <minecraft>/cache/authlib-injector.jar} y se añade
  * al lanzamiento como {@code -javaagent:...=https://authserver.ely.by/api/authlib-injector}.
  * </p>
  * <p>
